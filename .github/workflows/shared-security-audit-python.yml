@@ -78,8 +78,12 @@ jobs:
           python-version: ${{ inputs.python-version }}
           python-version-file: ${{ inputs.python-version-file }}
 
+      # platformdirs 4.14.8 refuses a cache dir with any parent writable by
+      # another user, and /home/runner on the self-hosted runner is one, so
+      # pip-audit died before auditing. Drop the pin once the runner home is
+      # no longer group/other writable.
       - name: Install pip-audit
-        run: pip install "pip-audit==$PIP_AUDIT_VERSION"
+        run: pip install "pip-audit==$PIP_AUDIT_VERSION" "platformdirs<4.14.8"
 
       - name: Audit dependencies
         continue-on-error: ${{ !inputs.pip-audit-blocking }}
