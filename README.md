@@ -361,7 +361,8 @@ skipped one, and a name `flow.json` manages is ignored there.
 
 Detection, not assumption: for each repo and branch it reads that branch's
 own `.github/workflows/*.yml` and checks which shared workflows
-(`shared-ci-*.yml`, `shared-gitleaks.yml`, `shared-commitlint.yml`,
+(`shared-ci-*.yml`, the `kairo-front` local reusable CI caller,
+`shared-gitleaks.yml`, `shared-commitlint.yml`,
 `shared-pr-title.yml`, `shared-validate-pr-base.yml`,
 `shared-security-audit-*.yml`, `shared-codeql.yml`) it actually calls. Only
 the required checks whose shared workflow is wired up there are set as
