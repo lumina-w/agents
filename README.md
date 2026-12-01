@@ -369,7 +369,9 @@ required; a branch with none wired up yet is left untouched, matching
 `flow.json`'s own `required_checks_note`. `dev`, `stg` and `main` can be at
 different points of the migration, so each branch is checked on its own, and
 each looks up its own required-checks list (`dev`'s is a superset of `stg`'s
-and `main`'s, since `dev-standards` 0.5.0).
+and `main`'s, since `dev-standards` 0.5.0). When the policy declares
+`required_baseline_checks`, the sync skips an entire branch if any baseline
+check is not detected, so it never applies a partial baseline.
 
 Referencing a shared workflow is not enough for `analyze / analyze`: a caller
 can gate its `codeql.yml` to `workflow_dispatch` only (no GitHub Advanced
