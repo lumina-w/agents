@@ -328,6 +328,14 @@ branch, protected branches or branches with an open PR. Inputs: `dry_run`
 (`false`), `base_branch` (`dev`), `runner-label` (`''`). Callers schedule it every 12 hours because
 "Automatically delete head branches" is not reliable with auto-merge.
 
+Branch-name validation can be enabled in `shared-validate-pr-base.yml` using
+`enforce-branch-name: true`, `dev-standards-ref` and the
+`DEV_STANDARDS_DEPLOY_KEY` secret. It applies only to work branches targeting
+`dev`, reads allowed prefixes and exemptions from `rules/flow.json`, and leaves
+promotion and conflict-resolution branches to the existing direction check.
+The input defaults to false for existing callers; update and test each caller
+before enabling it in branch protection.
+
 ### `repo-sync.yml`
 
 The one workflow here that is not `on: workflow_call`: it runs directly in
