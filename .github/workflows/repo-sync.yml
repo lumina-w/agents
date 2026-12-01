@@ -57,12 +57,9 @@
 # or why a branch was skipped. Review that output before a real run, and
 # scope `repos` to one repo for the first one.
 #
-# required_approving_review_count: 0 (every branch, today) is read as "do
-# not send required_pull_request_reviews at all", not as sending 0 to the
-# API, which the classic branch protection endpoint may reject. If
-# dev-standards ever raises a count above 0, this starts sending the object.
-# enforce_admins is not in flow.json; this always sends false, since no
-# branch asks for an administrator override.
+# When flow.json requires pull requests, send the review object even with zero
+# required approvals. Preserve existing admin enforcement for older policy tags
+# that do not define enforce_admins. Review each dry-run before applying.
 
 name: Sync branch protection from dev-standards
 
@@ -307,10 +304,14 @@ jobs:
                           "strict": cfg["require_branch_up_to_date"],
                           "checks": kept + [{"context": c} for c in matched],
                       },
-                      "enforce_admins": False,
+                      "enforce_admins": cfg.get(
+                          "enforce_admins",
+                          ((current or {}).get("enforce_admins") or {}).get("enabled", False),
+                      ),
                       "required_pull_request_reviews": (
                           {"required_approving_review_count": cfg["required_approving_review_count"]}
-                          if cfg["required_approving_review_count"] > 0 else None
+                          if cfg.get("require_pull_request", False) or cfg["required_approving_review_count"] > 0
+                          else None
                       ),
                       "restrictions": None,
                       "allow_deletions": not cfg["restrict_deletion"],
