@@ -174,7 +174,7 @@ jobs:
               "validate-base / PR base must follow dev -> stg -> main": (("shared-validate-pr-base.yml",),),
               "commitlint / Conventional Commits": (("shared-commitlint.yml",),),
               "gitleaks / Secret scan (gitleaks)": (("shared-gitleaks.yml",),),
-              "ci / gate": (("shared-ci-django.yml",), ("shared-ci-vite-react.yml",), ("shared-ci-astro.yml",)),
+              "ci / gate": (("shared-ci-django.yml",), ("shared-ci-vite-react.yml",), ("shared-ci-astro.yml",), ("./.github/workflows/kairo-frontend-ci.yml",), ("./.github/workflows/product-ci.yml",)),
               "audit / pip-audit": (("shared-security-audit-python.yml",),),
               "audit / bandit": (("shared-security-audit-python.yml",),),
               # AND, not just filename: the job name is
@@ -268,6 +268,16 @@ jobs:
                   for check in required_checks:
                       (matched if check_matches(check, texts) else missing).append(check)
 
+                  baseline = flow.get("required_baseline_checks", {}).get(branch, [])
+                  absent_baseline = [check for check in baseline if check not in matched]
+                  if absent_baseline:
+                      rows.append({
+                          "repo": repo, "branch": branch,
+                          "action": "skipped (required baseline not wired up)",
+                          "detail": f"missing baseline: {', '.join(absent_baseline)}",
+                      })
+                      continue
+
                   if not matched:
                       rows.append({
                           "repo": repo, "branch": branch,
@@ -288,6 +298,15 @@ jobs:
                   except RuntimeError as e:
                       errors.append(f"{repo}@{branch}: read current protection: {e}")
                       rows.append({"repo": repo, "branch": branch, "action": f"error: {e}", "detail": ""})
+                      continue
+                  # Older policy tags do not describe PR requirements. Do not
+                  # remove an existing review rule when applying such a tag.
+                  if "require_pull_request" not in cfg and (current or {}).get("required_pull_request_reviews") is not None:
+                      rows.append({
+                          "repo": repo, "branch": branch,
+                          "action": "skipped (policy does not describe existing PR rule)",
+                          "detail": "Use a policy with explicit require_pull_request before changing protection.",
+                      })
                       continue
                   existing_checks = ((current or {}).get("required_status_checks") or {}).get("checks") or []
                   kept = [c for c in existing_checks if c.get("context") not in SHARED_MARKERS]
@@ -326,6 +345,8 @@ jobs:
                           action = f"error: {e}"
                   dropped = [c.get("context", "?") for c in existing_checks if c.get("context") in SHARED_MARKERS and c.get("context") not in matched]
                   detail = f"checks: {', '.join(matched)}"
+                  if DRY_RUN:
+                      detail += f" | protection payload: {json.dumps(payload, sort_keys=True)}"
                   if dropped:
                       detail += f" | dropped (flow.json no longer requires on this branch): {', '.join(dropped)}"
                   if kept:

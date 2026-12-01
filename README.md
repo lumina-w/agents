@@ -329,15 +329,23 @@ branch, protected branches or branches with an open PR. Inputs: `dry_run`
 (`false`), `base_branch` (`dev`), `runner-label` (`''`). Callers schedule it every 12 hours because
 "Automatically delete head branches" is not reliable with auto-merge.
 
+Branch-name validation can be enabled in `shared-validate-pr-base.yml` using
+`enforce-branch-name: true`, `dev-standards-ref` and the
+`DEV_STANDARDS_DEPLOY_KEY` secret. It applies only to work branches targeting
+`dev`, reads allowed prefixes and exemptions from `rules/flow.json`, and leaves
+promotion and conflict-resolution branches to the existing direction check.
+The input defaults to false for existing callers; update and test each caller
+before enabling it in branch protection.
+
 ### `repo-sync.yml`
 
 The one workflow here that is not `on: workflow_call`: it runs directly in
 this repo, triggered by a person through `workflow_dispatch`, and reaches
 across the organization instead of being called by a single caller. It reads
 `rules/flow.json` from `@lumina-w/dev-standards` at a pinned tag and, for
-every repo listed in `.github/repo-sync.config.yml` (the 8 product repos
-and the four Kairo repos: `kairo-back`, `kairo-front`, `kairo-page`,
-`kairo-docs`),
+every repo listed in `.github/repo-sync.config.yml` (the product, docs and OS
+repos: `terracore-{back,front,page,docs}`, `okroot-{back,front,page,docs}`,
+`kairo-{back,front,page,docs}`, `luminaw-{page,docs,os}` and `blog-w`),
 applies its branch protection (required checks, the up-to-date requirement,
 review count, deletion/force-push) and its repo-level settings: the default
 branch (the first branch of `flow.json`'s chain, `dev`, which scheduled
@@ -353,7 +361,8 @@ skipped one, and a name `flow.json` manages is ignored there.
 
 Detection, not assumption: for each repo and branch it reads that branch's
 own `.github/workflows/*.yml` and checks which shared workflows
-(`shared-ci-*.yml`, `shared-gitleaks.yml`, `shared-commitlint.yml`,
+(`shared-ci-*.yml`, the `kairo-front` and product-local reusable CI callers,
+`shared-gitleaks.yml`, `shared-commitlint.yml`,
 `shared-pr-title.yml`, `shared-validate-pr-base.yml`,
 `shared-security-audit-*.yml`, `shared-codeql.yml`) it actually calls. Only
 the required checks whose shared workflow is wired up there are set as
@@ -361,7 +370,9 @@ required; a branch with none wired up yet is left untouched, matching
 `flow.json`'s own `required_checks_note`. `dev`, `stg` and `main` can be at
 different points of the migration, so each branch is checked on its own, and
 each looks up its own required-checks list (`dev`'s is a superset of `stg`'s
-and `main`'s, since `dev-standards` 0.5.0).
+and `main`'s, since `dev-standards` 0.5.0). When the policy declares
+`required_baseline_checks`, the sync skips an entire branch if any baseline
+check is not detected, so it never applies a partial baseline.
 
 Referencing a shared workflow is not enough for `analyze / analyze`: a caller
 can gate its `codeql.yml` to `workflow_dispatch` only (no GitHub Advanced
@@ -383,7 +394,9 @@ checks once a repo has run this against `dev-standards` 0.5.0 or later.
 When the selected policy has `require_pull_request: true`, the protection
 payload requires a pull request even if zero approvals are required. The
 `enforce_admins` policy value is applied when present; with older policy tags,
-the existing branch value is preserved. Preview the exact payload with a dry
+the existing branch value is preserved. If an older policy lacks
+`require_pull_request` and the branch already has a PR rule, the branch is
+skipped rather than removing that rule. Preview the exact payload with a dry
 run and verify GitHub accepts it before applying it to more repositories.
 
 Inputs: `dev_standards_ref` (`v0.6.0`), `repos` (comma-separated subset of the

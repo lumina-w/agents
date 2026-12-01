@@ -14,6 +14,15 @@ on:
       runner-label:
         type: string
         default: ''
+      enforce-branch-name:
+        type: boolean
+        default: false
+      dev-standards-ref:
+        type: string
+        default: v0.6.1
+    secrets:
+      DEV_STANDARDS_DEPLOY_KEY:
+        required: false
 
 permissions: {}
 
@@ -58,3 +67,36 @@ jobs:
             exit 1
           fi
           echo "OK: head '$HEAD_REF' -> base '$BASE_REF' is a valid PR direction."
+
+      - name: Load branch naming policy key
+        if: inputs.enforce-branch-name && github.event.pull_request.base.ref == 'dev'
+        uses: webfactory/ssh-agent@v0.10.0
+        with:
+          ssh-private-key: ${{ secrets.DEV_STANDARDS_DEPLOY_KEY }}
+
+      - name: Validate work branch name
+        if: inputs.enforce-branch-name && github.event.pull_request.base.ref == 'dev'
+        env:
+          HEAD_REF: ${{ github.event.pull_request.head.ref }}
+          STANDARDS_REF: ${{ inputs.dev-standards-ref }}
+        run: |
+          set -euo pipefail
+          git clone --quiet --depth 1 --branch "$STANDARDS_REF" \
+            git@github.com:lumina-w/dev-standards.git "$RUNNER_TEMP/branch-policy"
+          python3 - <<'PYCODE'
+          import fnmatch
+          import json
+          import os
+          import re
+          from pathlib import Path
+
+          ref = os.environ["HEAD_REF"]
+          policy = json.loads((Path(os.environ["RUNNER_TEMP"]) / "branch-policy/rules/flow.json").read_text())["branch_naming"]
+          if any(fnmatch.fnmatchcase(ref, pattern) for pattern in policy["exempt"]):
+              print("Branch name is exempt from the naming rule.")
+          else:
+              prefix, sep, name = ref.partition("/")
+              if not sep or prefix not in policy["types"] or not re.fullmatch(r"[a-z0-9]+(?:-[a-z0-9]+)*", name):
+                  raise SystemExit("::error::Invalid branch name. Use an allowed type followed by a lowercase kebab-case description.")
+              print("Branch name follows the shared naming policy.")
+          PYCODE
