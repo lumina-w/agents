@@ -174,7 +174,7 @@ jobs:
               "validate-base / PR base must follow dev -> stg -> main": (("shared-validate-pr-base.yml",),),
               "commitlint / Conventional Commits": (("shared-commitlint.yml",),),
               "gitleaks / Secret scan (gitleaks)": (("shared-gitleaks.yml",),),
-              "ci / gate": (("shared-ci-django.yml",), ("shared-ci-vite-react.yml",), ("shared-ci-astro.yml",)),
+              "ci / gate": (("shared-ci-django.yml",), ("shared-ci-vite-react.yml",), ("shared-ci-astro.yml",), ("./.github/workflows/kairo-frontend-ci.yml",)),
               "audit / pip-audit": (("shared-security-audit-python.yml",),),
               "audit / bandit": (("shared-security-audit-python.yml",),),
               # AND, not just filename: the job name is
