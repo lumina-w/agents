@@ -379,10 +379,11 @@ source for every context it can produce. This is what actually removes
 `pr-title`, `commitlint` and `gitleaks` from `stg` and `main`'s required
 checks once a repo has run this against `dev-standards` 0.5.0 or later.
 
-`required_approving_review_count: 0` (every branch, today) is read as "do
-not send `required_pull_request_reviews` at all", since the classic branch
-protection endpoint may reject `0` there. `enforce_admins` is not in
-`flow.json`; this always sends `false`.
+When the selected policy has `require_pull_request: true`, the protection
+payload requires a pull request even if zero approvals are required. The
+`enforce_admins` policy value is applied when present; with older policy tags,
+the existing branch value is preserved. Preview the exact payload with a dry
+run and verify GitHub accepts it before applying it to more repositories.
 
 Inputs: `dev_standards_ref` (`v0.6.0`), `repos` (comma-separated subset of the
 config, `''` for all), `dry_run` (`true`). A dry run never calls a write API:
