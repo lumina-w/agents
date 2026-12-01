@@ -1,16 +1,19 @@
-# Repos that repo-sync.yml manages: the 8 product repos also listed in
-# README.md's catalog and in AGENTS.md's dev agent callers, plus the four
-# Kairo repos (added on 10-11-2026; no dev agent caller yet). Single source
-# for the workflow; update both docs in the same PR that changes this list.
+# Repos that repo-sync.yml manages: all product, docs and OS repos under the
+# dev -> stg -> main flow. Single source for the workflow; update README.md in
+# the same PR that changes this list.
 repos:
   - terracore-back
   - terracore-front
   - terracore-page
+  - terracore-docs
   - okroot-back
   - okroot-front
   - okroot-page
+  - okroot-docs
   - blog-w
   - luminaw-page
+  - luminaw-docs
+  - luminaw-os
   - kairo-back
   - kairo-front
   - kairo-page

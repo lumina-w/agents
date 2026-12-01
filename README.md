@@ -343,9 +343,9 @@ The one workflow here that is not `on: workflow_call`: it runs directly in
 this repo, triggered by a person through `workflow_dispatch`, and reaches
 across the organization instead of being called by a single caller. It reads
 `rules/flow.json` from `@lumina-w/dev-standards` at a pinned tag and, for
-every repo listed in `.github/repo-sync.config.yml` (the 8 product repos
-and the four Kairo repos: `kairo-back`, `kairo-front`, `kairo-page`,
-`kairo-docs`),
+every repo listed in `.github/repo-sync.config.yml` (the product, docs and OS
+repos: `terracore-{back,front,page,docs}`, `okroot-{back,front,page,docs}`,
+`kairo-{back,front,page,docs}`, `luminaw-{page,docs,os}` and `blog-w`),
 applies its branch protection (required checks, the up-to-date requirement,
 review count, deletion/force-push) and its repo-level settings: the default
 branch (the first branch of `flow.json`'s chain, `dev`, which scheduled
