@@ -391,7 +391,9 @@ checks once a repo has run this against `dev-standards` 0.5.0 or later.
 When the selected policy has `require_pull_request: true`, the protection
 payload requires a pull request even if zero approvals are required. The
 `enforce_admins` policy value is applied when present; with older policy tags,
-the existing branch value is preserved. Preview the exact payload with a dry
+the existing branch value is preserved. If an older policy lacks
+`require_pull_request` and the branch already has a PR rule, the branch is
+skipped rather than removing that rule. Preview the exact payload with a dry
 run and verify GitHub accepts it before applying it to more repositories.
 
 Inputs: `dev_standards_ref` (`v0.6.0`), `repos` (comma-separated subset of the

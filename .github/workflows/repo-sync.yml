@@ -289,6 +289,15 @@ jobs:
                       errors.append(f"{repo}@{branch}: read current protection: {e}")
                       rows.append({"repo": repo, "branch": branch, "action": f"error: {e}", "detail": ""})
                       continue
+                  # Older policy tags do not describe PR requirements. Do not
+                  # remove an existing review rule when applying such a tag.
+                  if "require_pull_request" not in cfg and (current or {}).get("required_pull_request_reviews") is not None:
+                      rows.append({
+                          "repo": repo, "branch": branch,
+                          "action": "skipped (policy does not describe existing PR rule)",
+                          "detail": "Use a policy with explicit require_pull_request before changing protection.",
+                      })
+                      continue
                   existing_checks = ((current or {}).get("required_status_checks") or {}).get("checks") or []
                   kept = [c for c in existing_checks if c.get("context") not in SHARED_MARKERS]
                   # A repo's own jobs that flow.json does not list, required on
