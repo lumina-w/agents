@@ -326,6 +326,8 @@ jobs:
                           action = f"error: {e}"
                   dropped = [c.get("context", "?") for c in existing_checks if c.get("context") in SHARED_MARKERS and c.get("context") not in matched]
                   detail = f"checks: {', '.join(matched)}"
+                  if DRY_RUN:
+                      detail += f" | protection payload: {json.dumps(payload, sort_keys=True)}"
                   if dropped:
                       detail += f" | dropped (flow.json no longer requires on this branch): {', '.join(dropped)}"
                   if kept:
