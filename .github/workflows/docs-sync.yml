@@ -37,6 +37,10 @@ on:
       auto_merge:
         type: boolean
         default: true
+      base_branch:
+        description: Branch of the docs repo the sync reads its state from and opens its PR against
+        type: string
+        default: dev
       model:
         description: Override the model for any mode (default sonnet incremental, opus full)
         type: string
@@ -50,6 +54,10 @@ on:
         required: true
       DOCS_SOURCES_READ_TOKEN:
         required: true
+      # A PR opened or a branch pushed with the workflow token starts no
+      # workflow, so the required checks of the base branch would never run.
+      PROMOTE_TOKEN:
+        required: false
 
 jobs:
   sync:
@@ -63,6 +71,7 @@ jobs:
       - name: Checkout docs repo
         uses: actions/checkout@v7
         with:
+          ref: ${{ inputs.base_branch }}
           fetch-depth: 0
 
       - name: Read config
@@ -325,12 +334,13 @@ jobs:
         run: |
           jq '{sources: (with_entries(.value |= {branch, sha}))}' "$RUNNER_TEMP/manifest.json" > .docs-sync/state.json
 
-      # PR when allowed; otherwise direct push to main of the docs repo only.
+      # PR against base_branch when allowed; otherwise direct push to it.
       - name: Publish
         if: steps.sources.outputs.run == 'true'
         id: pr
         env:
-          GH_TOKEN: ${{ github.token }}
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
+          BASE: ${{ inputs.base_branch }}
           TODAY: ${{ steps.cfg.outputs.today }}
           MODE: ${{ steps.sources.outputs.mode }}
           AUTO_MERGE: ${{ inputs.auto_merge }}
@@ -343,17 +353,21 @@ jobs:
           TITLE="docs(docs): ${MODE} sync ${TODAY}"
           git switch -c "$BRANCH"; git add -A; git commit -qm "$TITLE"
           BODY=.docs-sync/last-report.md
+          # checkout persisted the workflow token as an extraheader; drop it so
+          # the push goes out with GH_TOKEN and starts the push workflows.
+          git config --unset-all http.https://github.com/.extraheader || true
+          git remote set-url origin "https://x-access-token:${GH_TOKEN}@github.com/${GITHUB_REPOSITORY}.git"
           git push -q -u origin "$BRANCH"
-          if url=$(gh pr create --base main --head "$BRANCH" --title "$TITLE" --body-file "$BODY" 2>"$RUNNER_TEMP/pr.err"); then
+          if url=$(gh pr create --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$BODY" 2>"$RUNNER_TEMP/pr.err"); then
             echo "url=$url" >> "$GITHUB_OUTPUT"
             if [ "$AUTO_MERGE" = "true" ]; then
               gh pr merge "$url" --squash --auto --delete-branch || gh pr merge "$url" --squash --delete-branch
             fi
             { echo "PR: $url"; echo; cat "$BODY"; } >> "$GITHUB_STEP_SUMMARY"
           else
-            echo "No se pudo crear el PR ($(cat "$RUNNER_TEMP/pr.err")). Publicando directo en main."
-            git push -q origin "HEAD:main"
+            echo "No se pudo crear el PR ($(cat "$RUNNER_TEMP/pr.err")). Publicando directo en $BASE."
+            git push -q origin "HEAD:$BASE"
             git push -q origin --delete "$BRANCH" || true
             echo "pushed=true" >> "$GITHUB_OUTPUT"
-            { echo "Publicado directo en main."; echo; cat "$BODY"; } >> "$GITHUB_STEP_SUMMARY"
+            { echo "Publicado directo en $BASE."; echo; cat "$BODY"; } >> "$GITHUB_STEP_SUMMARY"
           fi

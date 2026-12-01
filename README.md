@@ -171,6 +171,7 @@ only the tools the runner image ships.
 | `delete-merged-branches.yml` | none | | Uses the workflow token (`contents: write`) |
 | `docs-sync.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
 | | `DOCS_SOURCES_READ_TOKEN` | yes | Reads the source repos |
+| | `PROMOTE_TOKEN` | no, needed in practice | Pushes the sync branch and opens its PR so the base branch's required checks run; without it the PR uses the workflow token and its checks never start |
 | `shared-commitlint.yml` | `DEV_STANDARDS_DEPLOY_KEY` | no | Installs `@lumina-w/dev-standards` over `git+ssh`, with `install-dependencies: true` or a non-empty `dev-standards-ref` |
 | `shared-pr-title.yml` | `DEV_STANDARDS_DEPLOY_KEY` | no | Same |
 | `shared-validate-pr-base.yml` | none | | |
@@ -420,8 +421,11 @@ and also accept `workflow_dispatch` with `force`.
   of 2026-09-23 in luminaw-docs produced that contradiction before v4.6.0.
 - Guards: only root `.md` files of the docs repo; Claude cannot touch
   `changelog`, `checkpoint` or protected docs; one current file per doc type.
-- Publishing: a PR with auto-merge, or a direct push to the docs repo's
-  `main` if the organization does not let Actions open PRs.
+- Publishing: a PR against `base_branch` (default `dev`, so the sync follows
+  `dev -> stg -> main` like any other change) with auto-merge, or a direct push
+  to that branch if the organization does not let Actions open PRs. The sync
+  also reads its state (`.docs-sync/state.json`) from `base_branch`. Before
+  v4.15.0 it always targeted `main`, which `validate-pr-base` rejects.
 - No Google Drive mirror (removed on 2026-09-23): the docs live only in
   GitHub.
 - luminaw-docs also reads this repo (`agents`, branch `main`) as a source.
