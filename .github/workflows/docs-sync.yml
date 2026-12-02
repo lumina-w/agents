@@ -361,7 +361,7 @@ jobs:
           if url=$(gh pr create --base "$BASE" --head "$BRANCH" --title "$TITLE" --body-file "$BODY" 2>"$RUNNER_TEMP/pr.err"); then
             echo "url=$url" >> "$GITHUB_OUTPUT"
             if [ "$AUTO_MERGE" = "true" ]; then
-              gh pr merge "$url" --squash --auto --delete-branch || gh pr merge "$url" --squash --delete-branch
+              gh pr merge "$url" --merge --auto --delete-branch || gh pr merge "$url" --merge --delete-branch
             fi
             { echo "PR: $url"; echo; cat "$BODY"; } >> "$GITHUB_STEP_SUMMARY"
           else

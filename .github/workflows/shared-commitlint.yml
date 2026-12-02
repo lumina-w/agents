@@ -33,7 +33,7 @@
 # Commits authored by dependabot[bot] are linted without the header length
 # rules (header-max-length and dev-standards' header-max-length-no-pr-suffix),
 # the same exemption shared-pr-title.yml gives Dependabot's PR titles: its
-# commits and the squash of its PRs carry titles Dependabot writes, often past
+# commits and the merges of its PRs carry titles Dependabot writes, often past
 # 72 characters. Every other rule still applies to them. A push with no
 # Dependabot commit is linted in one commitlint run, as before; a push with one
 # is linted commit by commit, each against the config that applies to it.

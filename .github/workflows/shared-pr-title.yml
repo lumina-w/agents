@@ -1,8 +1,8 @@
 # Reusable workflow: lint the PR title against Conventional Commits.
 # Origin: pr-title.yml, identical in every product repo.
 #
-# PRs are squash-merged, so the PR title becomes the commit that lands on the
-# base branch. It is checked with the same .commitlintrc.json as every pushed
+# PRs land with a merge commit whose message carries the PR title, so the
+# title is part of the base branch history. It is checked with the same .commitlintrc.json as every pushed
 # commit (shared-commitlint.yml), so the rules live in one place. Callers
 # trigger it on `pull_request: types: [opened, edited, synchronize, reopened]`.
 #

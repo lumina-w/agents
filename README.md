@@ -26,11 +26,11 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 | Workflow | Purpose | Status |
 |---|---|---|
 | `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos |
-| `automerge-dev.yml` | Arms squash auto-merge on every non-draft PR into `dev` (not forks, not Dependabot). | In use by the 8 product repos |
+| `automerge-dev.yml` | Arms merge-commit auto-merge on every non-draft PR into `dev` (not forks, not Dependabot). | In use by the 8 product repos |
 | `delete-merged-branches.yml` | Deletes remote branches whose PR was merged into `dev`, when the branch tip is still the PR head. | In use by the 8 product repos |
 | `docs-sync.yml` | Daily sync of a `<project>-docs` repo from the `dev` branch of its source repos. | In use by the 3 docs repos |
 | `shared-commitlint.yml` | Conventional Commits lint of the commits each push introduces. | In use by the 8 product repos |
-| `shared-pr-title.yml` | Conventional Commits lint of the PR title (the squash commit). | In use by the 8 product repos |
+| `shared-pr-title.yml` | Conventional Commits lint of the PR title (part of the merge commit message). | In use by the 8 product repos |
 | `shared-validate-pr-base.yml` | Enforces the PR direction `dev -> stg -> main`. | In use by the 8 product repos |
 | `shared-promote-dev-to-stg.yml` | Opens or reuses the `dev -> stg` promotion PR, waits for its required checks and merges it. | In use by the 8 product repos |
 | `shared-ci-vite-react.yml` | Lint, format check, tests and production build for a Vite + React frontend, plus a build-only Docker check. | New, replaces terracore-front's ci.yml `lint-build-test` and `docker-build` jobs (not yet adopted) |
@@ -207,7 +207,7 @@ The agent works from a labeled issue to a PR against `dev`, and stops there.
 The rest of the flow belongs to the repo's workflows:
 
 ```
-issue + label --> dev agent --> PR into dev --> CI --(green)--> automerge-dev --> squash merge into dev
+issue + label --> dev agent --> PR into dev --> CI --(green)--> automerge-dev --> merge commit into dev
                                    ^             |                                       |
                                    |           (red)                                     v
                                    +-- fix mode (max 2) <--+          delete-merged-branches (every 12 h)
@@ -312,7 +312,7 @@ both.
 
 ### `automerge-dev.yml`
 
-Arms squash auto-merge on PRs into `dev`. Skips drafts, PRs from forks and
+Arms merge-commit auto-merge on PRs into `dev` (until v4.16.0 it was a squash). Skips drafts, PRs from forks and
 PRs opened by `dependabot[bot]` (those wait for a person). It only arms the
 auto-merge: branch protection holds the merge until the required checks pass,
 so `dev` must be protected with required checks. Uses `PROMOTE_TOKEN`, not the
@@ -472,7 +472,7 @@ container action, so it also runs on the ephemeral self-hosted runners.
 Commits authored by `dependabot[bot]` (git author name) are linted without the
 header length rules the resolved config defines, the same exemption
 `shared-pr-title.yml` gives Dependabot's PR titles. That covers the commits on
-Dependabot's branches and the squash of its PRs, whose author is also
+Dependabot's branches and the merges of its PRs, whose author is also
 `dependabot[bot]`. The job writes `.commitlintrc.dependabot-commits.json` next
 to the config, extending it and turning off only those rules; type, scope and
 the rest still apply, so a title like `Bump the ... group` or a `deps-dev`
@@ -501,7 +501,7 @@ rule it relaxes: it never skips type, scope or any other rule.
 
 ### `shared-pr-title.yml`
 
-Origin: `pr-title.yml`. PRs are squash-merged, so the title becomes the commit
+Origin: `pr-title.yml`. PRs land with a merge commit that carries the title
 on the base branch; it is linted with the same `.commitlintrc.json`. The title
 is passed through the environment, never interpolated into the script.
 

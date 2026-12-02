@@ -1,4 +1,5 @@
-# Reusable workflow: arm squash auto-merge on every non-draft PR into dev.
+# Reusable workflow: arm merge-commit auto-merge on every non-draft PR into dev.
+# A merge commit, not a squash: the owner keeps the branch history on dev.
 # Origin: terracore-back/terracore-front automerge-dev.yml (#162, #164, #119, #122).
 #
 # Only arms auto-merge: branch protection still holds the merge until the
@@ -41,4 +42,4 @@ jobs:
             echo "::error::PROMOTE_TOKEN is not set, auto-merge cannot be armed"
             exit 1
           fi
-          gh pr merge "$PR_NUMBER" --auto --squash
+          gh pr merge "$PR_NUMBER" --auto --merge
