@@ -34,6 +34,10 @@ on:
       timeout-minutes-docker:
         type: number
         default: 15
+    secrets:
+      NPM_PACKAGES_TOKEN:
+        description: Optional read token for @lumina-w packages on GitHub Packages
+        required: false
 
 permissions: {}
 
@@ -52,7 +56,18 @@ jobs:
           node-version: ${{ inputs.node-version }}
           cache: "npm"
 
-      - run: npm ci
+      - name: Configure GitHub Packages registry
+        env:
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+        run: |
+          if [ -n "$NPM_PACKAGES_TOKEN" ]; then
+            printf '%s\n' "@lumina-w:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=\${NPM_PACKAGES_TOKEN}" >> "$HOME/.npmrc"
+          fi
+
+      - name: Install dependencies
+        env:
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+        run: npm ci
 
       - run: npm run format:check
 
@@ -76,6 +91,8 @@ jobs:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
           push: false
+          secrets: |
+            npm_token=${{ secrets.NPM_PACKAGES_TOKEN }}
 
   gate:
     name: gate

@@ -47,6 +47,10 @@ on:
       timeout-minutes:
         type: number
         default: 15
+    secrets:
+      NPM_PACKAGES_TOKEN:
+        description: Optional read token for @lumina-w packages on GitHub Packages
+        required: false
 
 permissions: {}
 
@@ -91,7 +95,17 @@ jobs:
           cache: ${{ inputs.package-manager }}
           cache-dependency-path: ${{ inputs.working-directory }}/${{ inputs.package-manager == 'pnpm' && 'pnpm-lock.yaml' || 'package-lock.json' }}
 
+      - name: Configure GitHub Packages registry
+        env:
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+        run: |
+          if [ -n "$NPM_PACKAGES_TOKEN" ]; then
+            printf '%s\n' "@lumina-w:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=\${NPM_PACKAGES_TOKEN}" >> "$HOME/.npmrc"
+          fi
+
       - name: Install dependencies
+        env:
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
         run: |
           if [ -n "$INSTALL_COMMAND" ]; then
             eval "$INSTALL_COMMAND"
@@ -103,5 +117,7 @@ jobs:
 
       - name: Audit dependencies
         continue-on-error: ${{ !inputs.blocking }}
+        env:
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
         run: |
           "$PACKAGE_MANAGER" audit --audit-level="$AUDIT_LEVEL"

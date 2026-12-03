@@ -44,6 +44,8 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 | `shared-ci-astro.yml` | Astro/pnpm CI: format/lint/typecheck/unit tests, build with a dist size warning, Playwright E2E. | New, not yet called by any repo |
 | `shared-lighthouse.yml` | Lighthouse CI (performance, accessibility, SEO) for pnpm projects. | New, not yet called by any repo |
 | `shared-release.yml` | Creates the tag and the GitHub release of one version, after checking the version, the version file and the changelog section. Implements the release standard of dev-standards. | New, not yet called by any repo |
+| `shared-ci-design-system.yml` | Format, lint, typecheck, unit + SSR coverage, Vite library build, Storybook build, tarball dry-run and Playwright + axe WCAG 2.2 AA audit for `@lumina-w/*-ui` packages. | New, for React design system repos (`mikairo-ui`) |
+| `shared-release-design-system.yml` | Semantic Release and GitHub Packages publication from `main` for `@lumina-w/*-ui` packages. | New, for React design system repos (`mikairo-ui`) |
 
 | Action | Purpose | Status |
 |---|---|---|
@@ -583,6 +585,7 @@ so `docker/build-push-action` cannot run there at all.
 
 - Caller trigger: the repo's CI (`pull_request`/`push`)
 - Permissions: `contents: read`
+- Secrets: `NPM_PACKAGES_TOKEN` (optional; configures `@lumina-w` GitHub Packages read access in `lint-build-test` and passes BuildKit secret `npm_token` to `docker-build`)
 - Checks: `Lint, build & test`, `Docker build (frontend)` and `gate` (green only when both of the above are, so branch protection can require one name regardless of stack)
 
 | Input | Type | Default | Use |
@@ -656,6 +659,7 @@ dependencies and runs `npm audit` or `pnpm audit`.
 
 - Caller trigger: whatever the repo uses (`push`/`pull_request`/`schedule`)
 - Permissions: `contents: read`
+- Secrets: `NPM_PACKAGES_TOKEN` (optional; configures `@lumina-w` GitHub Packages read access before installing and auditing)
 - Check: `npm-audit` or `pnpm-audit`
 
 | Input | Type | Default | Use |
@@ -759,7 +763,7 @@ the one that was scanned. The dispatch only fires on a real `push`, never on
 
 - Caller trigger: `push` to `stg` or `main` (and `workflow_dispatch` to republish without notifying)
 - Permissions (granted by the caller): `contents: read` and `packages: write`; `contents: write` when dispatching to the same repo without `DISPATCH_TOKEN`
-- Secrets: `BUILD_ARGS` (optional, `KEY=value` per line) and `DISPATCH_TOKEN` (optional; required when `dispatch-target-repo` is another repo). Without `DISPATCH_TOKEN` it uses the workflow token
+- Secrets: `BUILD_ARGS` (optional, `KEY=value` per line), `DISPATCH_TOKEN` (optional; required when `dispatch-target-repo` is another repo) and `NPM_PACKAGES_TOKEN` (optional; passed as BuildKit secret `npm_token` to `docker/build-push-action`). Without `DISPATCH_TOKEN` it uses the workflow token
 - Dispatch payload: `{"environment": <tag-prefix>, "image_digest": ..., "image": ..., "sha": ...}`, which covers the fields terracore-back, okroot-back and okroot-front read today
 - Outputs: `image` (name:tag) and `digest`
 
@@ -813,6 +817,7 @@ other jobs are not part of this workflow: secret scanning is unified on
 
 - Caller trigger: `pull_request` to `main`, `stg`, `dev`
 - Permissions: `contents: read` per job
+- Secrets: `NPM_PACKAGES_TOKEN` (optional; configures `@lumina-w` GitHub Packages read access before `pnpm install`)
 - Checks: `Format & Lint`, `Build`, `E2E (Playwright)` and `gate` (green only when all of the above are, so branch protection can require one name regardless of stack)
 
 | Input | Type | Default | Use |
@@ -903,6 +908,46 @@ jobs:
       changelog-path: docs/CHANGELOG.md
       runner-label: '["self-hosted", "build", "lumina-w"]'
 ```
+
+### `shared-ci-design-system.yml`
+
+Reusable CI gate for `@lumina-w/*-ui` packages following the Phase 4 React
+Design System Standard: `quality` (`pnpm install --frozen-lockfile`, Prettier,
+ESLint, TypeScript, Vitest unit + SSR coverage, Vite library build, Storybook
+static build and `pnpm pack --dry-run`), `a11y` (Playwright + `axe-core` WCAG
+2.2 AA checks in light and dark themes against the built Storybook) and `gate`.
+
+- Caller trigger: `pull_request` to `main` and `push` to non-`main` branches
+- Permissions: `contents: read` per job
+- Secrets: `NPM_PACKAGES_TOKEN` (optional)
+- Checks: `Lint, types, coverage & build`, `Accessibility (WCAG 2.2 AA)` and `gate`
+
+| Input | Type | Default | Use |
+|---|---|---|---|
+| `runner-label` | string | `''` | Runner label |
+| `node-version-file` | string | `'.nvmrc'` | Version file passed to `actions/setup-node` |
+| `timeout-minutes-quality` | number | `20` | Time limit of `quality` |
+| `timeout-minutes-a11y` | number | `20` | Time limit of `a11y` |
+
+### `shared-release-design-system.yml`
+
+Runs `semantic-release` on `main` for `@lumina-w/*-ui` packages after verifying
+`refs/heads/main` (unless `dry-run: true`) and executing the lint, typecheck,
+coverage and build gates. Publishes immutable packages to GitHub Packages
+(`https://npm.pkg.github.com`) and creates the matching Git tag and GitHub
+release without pushing commits back to `main`.
+
+- Caller trigger: `push` to `main` and `workflow_dispatch`
+- Permissions: `contents: write`, `packages: write`, `issues: write`, `pull-requests: write`
+- Secrets: `RELEASE_TOKEN` (optional; defaults to `github.token`)
+- Check: `Publish package & GitHub release`
+
+| Input | Type | Default | Use |
+|---|---|---|---|
+| `runner-label` | string | `''` | Runner label |
+| `node-version-file` | string | `'.nvmrc'` | Version file passed to `actions/setup-node` |
+| `dry-run` | boolean | `false` | Runs `semantic-release --dry-run` without publishing |
+| `timeout-minutes` | number | `20` | Job time limit |
 <!-- shared-workflows:end -->
 
 ## Actions

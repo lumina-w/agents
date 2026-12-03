@@ -113,6 +113,8 @@ on:
         required: false
       PROMOTE_TOKEN:
         required: false
+      NPM_PACKAGES_TOKEN:
+        required: false
 
 jobs:
   agent:
@@ -227,7 +229,15 @@ jobs:
         if: steps.mode.outputs.mode != 'skip' && inputs.install_command != ''
         env:
           INSTALL_COMMAND: ${{ inputs.install_command }}
-        run: bash -c "$INSTALL_COMMAND"
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+        run: |
+          set -euo pipefail
+          cleanup() { rm -f "$HOME/.npmrc"; }
+          if [ -n "$NPM_PACKAGES_TOKEN" ]; then
+            trap cleanup EXIT
+            printf '%s\n' "@lumina-w:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=\${NPM_PACKAGES_TOKEN}" >> "$HOME/.npmrc"
+          fi
+          bash -c "$INSTALL_COMMAND"
 
       # 4. Project docs (read-only, outside the workspace so they can never be committed)
       - name: Fetch project docs
