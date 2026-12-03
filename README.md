@@ -18,7 +18,7 @@ so the logic lives once, here.
 
 What does not live here: the git conventions (commit format, scopes,
 `dev -> stg -> main` rules) belong to
-[`@lumina-w/dev-standards`](https://github.com/lumina-w/dev-standards), and
+[`@lumina-w/dev-standards`](https://github.com/lumina-w/engineering-standards), and
 the personal Claude Code configuration belongs to `wavival-coding-config`.
 
 ## Catalog
@@ -845,7 +845,7 @@ public storage.
 ### `shared-release.yml`
 
 Implements the release standard of dev-standards
-([`docs/release-standard.md`](https://github.com/lumina-w/dev-standards/blob/main/docs/release-standard.md)).
+([`docs/release-standard.md`](https://github.com/lumina-w/engineering-standards/blob/main/docs/release-standard.md)).
 Checks out the release branch, runs every check and only then creates the tag
 `v<version>` on the branch head and the GitHub release in one call, with the
 changelog section of that version as the notes. If a check fails, nothing is
