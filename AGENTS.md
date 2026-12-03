@@ -191,6 +191,7 @@ The caller job must grant `contents: write`, `pull-requests: write`,
 | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
 | `DOCS_SOURCES_READ_TOKEN` | no | Clones `<project>-docs` as read-only context |
 | `PROMOTE_TOKEN` | no, but needed for the full flow | Commits the checkpoint and marks the PR ready, so checks and auto-merge run |
+| `NPM_PACKAGES_TOKEN` | no | Authenticates `install_command` against GitHub Packages (`@lumina-w`) and cleans `~/.npmrc` before the agent starts |
 
 ### Runner
 

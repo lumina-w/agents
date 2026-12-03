@@ -65,6 +65,9 @@ on:
       DISPATCH_TOKEN:
         description: Token for the dispatch. Required when dispatch-target-repo is another repo
         required: false
+      NPM_PACKAGES_TOKEN:
+        description: Optional read token passed as BuildKit secret npm_token for @lumina-w packages
+        required: false
     outputs:
       image:
         description: Pushed image reference (name:tag)
@@ -134,6 +137,8 @@ jobs:
           build-args: |
             ${{ inputs.build-args }}
             ${{ secrets.BUILD_ARGS }}
+          secrets: |
+            npm_token=${{ secrets.NPM_PACKAGES_TOKEN }}
 
       # Unfixed findings are ignored: a CRITICAL with no patched package would
       # block every deploy with nothing to upgrade to.
@@ -162,6 +167,8 @@ jobs:
           build-args: |
             ${{ inputs.build-args }}
             ${{ secrets.BUILD_ARGS }}
+          secrets: |
+            npm_token=${{ secrets.NPM_PACKAGES_TOKEN }}
 
       # Superset of the payloads the receivers read today: environment and
       # image_digest (terracore-back, okroot-back), image and sha (okroot-front).
