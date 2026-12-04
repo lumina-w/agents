@@ -73,7 +73,7 @@ Trigger rules (checked in the first step, before anything is checked out):
 
 - Only someone with `write`, `maintain` or `admin` permission on the repo can
   trigger it, by labeling or commenting.
-- Events sent by bots are ignored, to avoid loops.
+- Events sent by bots are ignored, to avoid loops, except bots listed in the org variable `AGENT_TRUSTED_BOTS` (the Lumina OS GitHub App).
 - One run at a time per issue or PR: concurrency group
   `dev-agent-<repo>-<issue or PR branch>`, and a new event waits instead of
   cancelling the running one.
@@ -88,7 +88,7 @@ Trigger rules (checked in the first step, before anything is checked out):
 
 | # | Layer | What it does |
 |---|---|---|
-| 1 | Trigger | Checks permissions, ignores bots, resolves the mode and limits the fix rounds |
+| 1 | Trigger | Checks permissions, ignores bots outside `AGENT_TRUSTED_BOTS`, resolves the mode and limits the fix rounds |
 | 2 | Toolchain | Sets up Python, npm or pnpm with the repo's versions (with dependency cache) and runs `install_command` before the agent starts |
 | 3 | Environment | Exports the repo's `env_vars` for local checks. Never secrets |
 | 4 | Context | The agent reads `CLAUDE.md`, `AGENTS.md`, the `context_files`, the skills in `.claude/skills/` and, read-only, the project docs repo (`<project>-docs`) |

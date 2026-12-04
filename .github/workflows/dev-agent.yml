@@ -11,7 +11,9 @@
 #   fix        the repo's CI failed on a PR opened by the agent (max 2 rounds)
 #
 # Layers:
-#   1. Trigger guard   write access only; one run per issue/PR at a time
+#   1. Trigger guard   write access, or a bot listed in the org variable AGENT_TRUSTED_BOTS
+#                      (the Lumina OS GitHub App dispatches issues and @claude comments);
+#                      one run per issue/PR at a time
 #   2. Toolchain       python | npm | pnpm with the repo's versions, deps preinstalled
 #   3. Environment     repo env vars for local checks (never secrets)
 #   4. Context         CLAUDE.md, AGENTS.md, extra repo docs, .claude/skills and the
@@ -143,6 +145,7 @@ jobs:
           IS_PR: ${{ github.event.issue.pull_request != null }}
           RUN_PR: ${{ github.event.workflow_run.pull_requests[0].number }}
           MAX_FIX: ${{ inputs.max_fix_rounds }}
+          TRUSTED_BOTS: ${{ vars.AGENT_TRUSTED_BOTS }}
         run: |
           set -euo pipefail
           out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
@@ -163,9 +166,15 @@ jobs:
             *) skip "Evento $EVENT no soportado." ;;
           esac
           if [ -n "$ACTOR" ]; then
-            [ "$SENDER_TYPE" != "Bot" ] || skip "Disparado por un bot ($ACTOR): se ignora para evitar bucles."
-            perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" -q .permission 2>/dev/null || echo none)
-            case "$perm" in admin|maintain|write) ;; *) skip "$ACTOR ($perm) no puede disparar el dev agent." ;; esac
+            if [ "$SENDER_TYPE" = "Bot" ]; then
+              case ",${TRUSTED_BOTS// /}," in
+                *",$ACTOR,"*) echo "Bot de confianza: $ACTOR." ;;
+                *) skip "Disparado por un bot ($ACTOR): se ignora para evitar bucles." ;;
+              esac
+            else
+              perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" -q .permission 2>/dev/null || echo none)
+              case "$perm" in admin|maintain|write) ;; *) skip "$ACTOR ($perm) no puede disparar el dev agent." ;; esac
+            fi
           fi
           if [ "$mode" != "implement" ]; then
             pr=$(gh api "repos/$GITHUB_REPOSITORY/pulls/$number")
