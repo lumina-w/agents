@@ -29,7 +29,8 @@
 #   PROMOTE_TOKEN             recommended: files the bug as a person, so the dev agent's
 #                             workflow starts (GitHub starts none for GITHUB_TOKEN writes)
 #   DOCS_SOURCES_READ_TOKEN   optional, read-only token for <project>-docs
-#   NPM_PACKAGES_TOKEN        optional, private @lumina-w packages
+#   NPM_PACKAGES_TOKEN        optional, private @lumina-w packages (falls back to the
+#                             workflow token, which needs packages: read in the caller)
 
 name: QA agent (reusable)
 
@@ -124,6 +125,7 @@ jobs:
       contents: read
       issues: write
       pull-requests: read
+      packages: read
       id-token: write
       actions: read
     steps:
@@ -214,11 +216,13 @@ jobs:
         env:
           INSTALL_COMMAND: ${{ inputs.install_command }}
           SETUP_COMMAND: ${{ inputs.setup_command }}
-          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+          # The org token when there is one, otherwise the workflow token (packages: read).
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN || github.token }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
         run: |
           set -euo pipefail
           cleanup() { rm -f "$HOME/.npmrc"; }
-          if [ -n "$NPM_PACKAGES_TOKEN" ]; then
+          if [ -n "$NPM_PACKAGES_TOKEN" ] && [ "$TOOLCHAIN" != "python" ]; then
             trap cleanup EXIT
             printf '%s\n' "@lumina-w:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=\${NPM_PACKAGES_TOKEN}" >> "$HOME/.npmrc"
           fi
