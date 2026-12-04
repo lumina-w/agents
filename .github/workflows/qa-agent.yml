@@ -1,0 +1,361 @@
+# Reusable workflow: Claude QA agent for any Lumina W repo.
+#
+# Each repo keeps a thin .github/workflows/qa.yml that calls this workflow pinned to a
+# tag and passes what is specific to the repo. The agent never writes code and never
+# pushes: it validates what is already on the base branch (dev) against the change the
+# issue describes and reports a verdict.
+#
+# Trigger: issue labeled testing-qa-ready, by someone with write access or by a bot
+# listed in the org variable AGENT_TRUSTED_BOTS (for example the Lumina OS GitHub App,
+# which opens QA issues after a developer's pull request is merged).
+#
+# Layers:
+#   1. Trigger guard   write access or trusted bot; one run per issue at a time
+#   2. Toolchain       python | npm | pnpm with the repo's versions, deps preinstalled
+#   3. Services        optional PostgreSQL and Redis containers for the test suites
+#   4. Context         CLAUDE.md, AGENTS.md, extra repo docs and the project docs repo
+#   5. Commands        the repo's verification commands plus read-only git and gh
+#   6. Verdict         the agent writes qa-result.json; the workflow, not the agent,
+#                      comments, closes the issue and files the bug
+#
+# Verdict:
+#   pass  comment with the report, close the issue as completed
+#   fail  open a bug issue labeled bug + dev-ft-ready (so the dev agent picks it up),
+#         comment both issues, close the QA issue as not planned
+#   none  the agent produced no verdict: comment and fail the job, issue stays open
+#
+# Secrets (org level, `secrets: inherit`):
+#   CLAUDE_CODE_OAUTH_TOKEN   required
+#   PROMOTE_TOKEN             recommended: files the bug as a person, so the dev agent's
+#                             workflow starts (GitHub starts none for GITHUB_TOKEN writes)
+#   DOCS_SOURCES_READ_TOKEN   optional, read-only token for <project>-docs
+#   NPM_PACKAGES_TOKEN        optional, private @lumina-w packages (falls back to the
+#                             workflow token, which needs packages: read in the caller)
+
+name: QA agent (reusable)
+
+on:
+  workflow_call:
+    inputs:
+      runner-label:
+        type: string
+        default: ''
+      toolchain:
+        description: "python | npm | pnpm | none"
+        type: string
+        required: true
+      python_version:
+        type: string
+        default: ""
+      python_version_file:
+        description: e.g. .python-version (used when python_version is empty)
+        type: string
+        default: ""
+      python_cache_path:
+        type: string
+        default: ""
+      node_version:
+        type: string
+        default: ""
+      node_version_file:
+        type: string
+        default: ""
+      install_command:
+        type: string
+        default: ""
+      setup_command:
+        description: Extra setup after install, e.g. "pnpm exec playwright install --with-deps chromium"
+        type: string
+        default: ""
+      postgres:
+        description: Start PostgreSQL 16 on localhost:5432 (db test_db, user test_user, password test_pass)
+        type: boolean
+        default: false
+      redis:
+        description: Start Redis 7 on localhost:6379
+        type: boolean
+        default: false
+      env_vars:
+        description: KEY=value per line for the checks (no secrets)
+        type: string
+        default: ""
+      verify_commands:
+        description: Commands that prove the repo works, one per line
+        type: string
+        required: true
+      extra_allowed_tools:
+        type: string
+        default: ""
+      context_files:
+        type: string
+        default: ""
+      docs_repo:
+        type: string
+        default: ""
+      base_branch:
+        type: string
+        default: dev
+      model:
+        type: string
+        default: sonnet
+      max_turns:
+        type: number
+        default: 40
+      timeout_minutes:
+        type: number
+        default: 30
+    secrets:
+      CLAUDE_CODE_OAUTH_TOKEN:
+        required: true
+      PROMOTE_TOKEN:
+        required: false
+      DOCS_SOURCES_READ_TOKEN:
+        required: false
+      NPM_PACKAGES_TOKEN:
+        required: false
+
+jobs:
+  qa:
+    runs-on: ${{ startsWith(inputs.runner-label, '[') && fromJSON(inputs.runner-label) || inputs.runner-label || 'ubuntu-latest' }}
+    timeout-minutes: ${{ inputs.timeout_minutes }}
+    concurrency:
+      group: qa-agent-${{ github.repository }}-${{ github.event.issue.number }}
+      cancel-in-progress: false
+    permissions:
+      contents: read
+      issues: write
+      pull-requests: read
+      packages: read
+      id-token: write
+      actions: read
+    steps:
+      # 1. Trigger guard
+      - name: Check trigger
+        id: guard
+        env:
+          GH_TOKEN: ${{ github.token }}
+          EVENT: ${{ github.event_name }}
+          LABEL: ${{ github.event.label.name }}
+          ACTOR: ${{ github.event.sender.login }}
+          SENDER_TYPE: ${{ github.event.sender.type }}
+          IS_PR: ${{ github.event.issue.pull_request != null }}
+          ISSUE: ${{ github.event.issue.number }}
+          TRUSTED_BOTS: ${{ vars.AGENT_TRUSTED_BOTS }}
+        run: |
+          set -euo pipefail
+          out() { echo "$1=$2" >> "$GITHUB_OUTPUT"; }
+          skip() { echo "$1"; out run false; exit 0; }
+          [ "$EVENT" = "issues" ] || skip "Evento $EVENT no soportado."
+          [ "$LABEL" = "testing-qa-ready" ] || skip "Label $LABEL no aplica."
+          [ "$IS_PR" != "true" ] || skip "El label está en un PR, no en un issue."
+          if [ "$SENDER_TYPE" = "Bot" ]; then
+            case ",${TRUSTED_BOTS// /}," in
+              *",$ACTOR,"*) echo "Bot de confianza: $ACTOR." ;;
+              *) skip "Disparado por un bot ($ACTOR) que no está en AGENT_TRUSTED_BOTS." ;;
+            esac
+          else
+            perm=$(gh api "repos/$GITHUB_REPOSITORY/collaborators/$ACTOR/permission" -q .permission 2>/dev/null || echo none)
+            case "$perm" in admin|maintain|write) ;; *) skip "$ACTOR ($perm) no puede disparar el QA agent." ;; esac
+          fi
+          out run true; out number "$ISSUE"
+
+      - name: Checkout base branch
+        if: steps.guard.outputs.run == 'true'
+        uses: actions/checkout@v7
+        with:
+          fetch-depth: 50
+          ref: ${{ inputs.base_branch }}
+
+      # 2. Toolchain
+      - name: Set up Python
+        if: steps.guard.outputs.run == 'true' && inputs.toolchain == 'python'
+        uses: actions/setup-python@v7
+        with:
+          python-version: ${{ inputs.python_version }}
+          python-version-file: ${{ inputs.python_version == '' && inputs.python_version_file || '' }}
+          cache: ${{ inputs.python_cache_path != '' && 'pip' || '' }}
+          cache-dependency-path: ${{ inputs.python_cache_path }}
+
+      - name: Set up pnpm
+        if: steps.guard.outputs.run == 'true' && inputs.toolchain == 'pnpm'
+        uses: pnpm/action-setup@v6.1.0
+
+      - name: Set up Node.js
+        if: steps.guard.outputs.run == 'true' && (inputs.toolchain == 'npm' || inputs.toolchain == 'pnpm')
+        uses: actions/setup-node@v7
+        with:
+          node-version: ${{ inputs.node_version }}
+          node-version-file: ${{ inputs.node_version == '' && inputs.node_version_file || '' }}
+          cache: ${{ inputs.toolchain }}
+
+      # 3. Services
+      - name: Start PostgreSQL
+        if: steps.guard.outputs.run == 'true' && inputs.postgres
+        run: |
+          set -euo pipefail
+          docker run -d --name qa-postgres -p 5432:5432 -e POSTGRES_DB=test_db -e POSTGRES_USER=test_user -e POSTGRES_PASSWORD=test_pass postgres:16
+          for _ in $(seq 1 30); do docker exec qa-postgres pg_isready -U test_user -d test_db && exit 0; sleep 2; done
+          echo "PostgreSQL no arrancó."; exit 1
+
+      - name: Start Redis
+        if: steps.guard.outputs.run == 'true' && inputs.redis
+        run: |
+          set -euo pipefail
+          docker run -d --name qa-redis -p 6379:6379 redis:7
+          for _ in $(seq 1 30); do [ "$(docker exec qa-redis redis-cli ping)" = "PONG" ] && exit 0; sleep 1; done
+          echo "Redis no arrancó."; exit 1
+
+      - name: Export repo env vars
+        if: steps.guard.outputs.run == 'true' && inputs.env_vars != ''
+        env:
+          ENV_VARS: ${{ inputs.env_vars }}
+        run: printf '%s\n' "$ENV_VARS" | sed 's/^[[:space:]]*//' | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' >> "$GITHUB_ENV"
+
+      - name: Install dependencies
+        if: steps.guard.outputs.run == 'true' && (inputs.install_command != '' || inputs.setup_command != '')
+        env:
+          INSTALL_COMMAND: ${{ inputs.install_command }}
+          SETUP_COMMAND: ${{ inputs.setup_command }}
+          # The org token when there is one, otherwise the workflow token (packages: read).
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN || github.token }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
+        run: |
+          set -euo pipefail
+          cleanup() { rm -f "$HOME/.npmrc"; }
+          if [ -n "$NPM_PACKAGES_TOKEN" ] && [ "$TOOLCHAIN" != "python" ]; then
+            trap cleanup EXIT
+            printf '%s\n' "@lumina-w:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=\${NPM_PACKAGES_TOKEN}" >> "$HOME/.npmrc"
+          fi
+          [ -z "$INSTALL_COMMAND" ] || bash -c "$INSTALL_COMMAND"
+          [ -z "$SETUP_COMMAND" ] || bash -c "$SETUP_COMMAND"
+
+      # 4. Project docs (read-only, outside the workspace)
+      - name: Fetch project docs
+        id: docs
+        if: steps.guard.outputs.run == 'true' && inputs.docs_repo != ''
+        env:
+          TOKEN: ${{ secrets.DOCS_SOURCES_READ_TOKEN }}
+          DOCS_REPO: ${{ inputs.docs_repo }}
+        run: |
+          set -euo pipefail
+          if [ -z "$TOKEN" ]; then echo "Sin DOCS_SOURCES_READ_TOKEN: se omite el contexto de producto."; exit 0; fi
+          dir="$RUNNER_TEMP/project-docs"
+          git clone --quiet --depth 1 "https://x-access-token:${TOKEN}@github.com/${GITHUB_REPOSITORY_OWNER}/${DOCS_REPO}.git" "$dir"
+          rm -rf "$dir/.git"
+          chmod -R a-w "$dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
+      # 5. Commands and context
+      - name: Build allowlist and context
+        id: prep
+        if: steps.guard.outputs.run == 'true'
+        env:
+          VERIFY: ${{ inputs.verify_commands }}
+          EXTRA: ${{ inputs.extra_allowed_tools }}
+          CONTEXT: ${{ inputs.context_files }}
+          DOCS_DIR: ${{ steps.docs.outputs.dir }}
+        run: |
+          set -euo pipefail
+          clean() { sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' || true; }
+          mkdir -p "$RUNNER_TEMP/agent-out"
+          base="Write(/$RUNNER_TEMP/agent-out/**)
+          Bash(git log:*)
+          Bash(git diff:*)
+          Bash(git show:*)
+          Bash(git status:*)
+          Bash(gh issue view:*)
+          Bash(gh pr view:*)
+          Bash(gh pr diff:*)
+          Bash(gh pr list:*)"
+          {
+            printf '%s\n' "$base" | clean
+            printf '%s\n' "$VERIFY" | clean | sed 's/.*/Bash(&)/'
+            printf '%s\n' "$EXTRA" | clean
+          } | awk '!seen[$0]++' | sed 's/.*/"&"/' | tr '\n' ' ' > "$RUNNER_TEMP/allowed"
+          echo "allowed=$(cat "$RUNNER_TEMP/allowed")" >> "$GITHUB_OUTPUT"
+          add_dir="--add-dir $RUNNER_TEMP/agent-out"; [ -n "$DOCS_DIR" ] && add_dir="$add_dir --add-dir $DOCS_DIR"
+          echo "add_dir=$add_dir" >> "$GITHUB_OUTPUT"
+          {
+            echo 'verify<<EOF_VERIFY'
+            printf '%s\n' "$VERIFY" | clean | sed 's/.*/- `&`/'
+            echo 'EOF_VERIFY'
+            echo 'context<<EOF_CONTEXT'
+            for f in CLAUDE.md AGENTS.md $(printf '%s\n' "$CONTEXT" | clean); do
+              if [ -f "$f" ]; then echo "- \`$f\`"; fi
+            done
+            if [ -n "$DOCS_DIR" ]; then echo "- Project docs (read-only): \`$DOCS_DIR\`. The code is the truth if they disagree."; fi
+            echo 'EOF_CONTEXT'
+          } >> "$GITHUB_OUTPUT"
+
+      - name: Run Claude Code
+        if: steps.guard.outputs.run == 'true'
+        uses: anthropics/claude-code-action@v1
+        with:
+          claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          claude_args: |
+            --model ${{ inputs.model }}
+            --max-turns ${{ inputs.max_turns }}
+            ${{ steps.prep.outputs.add_dir }}
+            --allowedTools ${{ steps.prep.outputs.allowed }}
+            --disallowedTools "Edit" "Bash(git push:*)" "Bash(git commit:*)" "Bash(git checkout:*)" "Bash(git reset:*)" "Bash(gh pr merge:*)" "Bash(gh issue close:*)" "Bash(gh issue create:*)" "Read(**/.env)" "Read(**/.env.local)" "Read(**/.env.stg)" "Read(**/.env.production)"
+          prompt: |
+            You are the QA agent of ${{ github.repository }}. You validate; you never change code.
+
+            ## Task
+            Issue #${{ steps.guard.outputs.number }} asks you to validate a change that is already merged into `${{ inputs.base_branch }}`, which is checked out. Read it with `gh issue view ${{ steps.guard.outputs.number }} --comments`. When it links a pull request, read it and its diff (`gh pr view <n>`, `gh pr diff <n>`) to know exactly what changed and what it was meant to do.
+
+            ## Context (read before judging)
+            ${{ steps.prep.outputs.context }}
+
+            ## Checks (the only commands you may run)
+            ${{ steps.prep.outputs.verify }}
+            Run every one of them once. Dependencies are installed; do not reinstall anything, do not start long-running servers.
+
+            ## Review
+            Beyond the commands, read the changed code and judge it against what the issue and the pull request promised: missing cases, behaviour that contradicts the description, tests that do not really test the change, broken conventions from CLAUDE.md. Report only problems you can point to in the code or in a command's output; do not speculate.
+
+            ## Verdict
+            Write exactly one file, `${{ runner.temp }}/agent-out/qa-result.json`, with this shape and nothing else:
+            {"verdict": "pass" | "fail", "summary": "<markdown report: what you checked, each command and its result, what you reviewed>", "bug_title": "<only on fail: short imperative title of the problem>", "bug_body": "<only on fail: markdown with the steps or command that fails, expected and actual behaviour, and the files involved>"}
+            - pass: every command passed and the change does what it promised.
+            - fail: a command failed because of the change, or the change does not do what it promised. A failure clearly unrelated to the change (flaky network, missing secret) is not a fail: say so in the summary and pass.
+            The workflow posts your report, closes the issue and files the bug. Do not comment, close or create issues yourself.
+            Never use em dashes or emojis.
+
+      # 6. Verdict, outside Claude
+      - name: Report verdict
+        if: always() && steps.guard.outputs.run == 'true'
+        env:
+          GH_TOKEN: ${{ secrets.PROMOTE_TOKEN || github.token }}
+          ISSUE: ${{ steps.guard.outputs.number }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          result="$RUNNER_TEMP/agent-out/qa-result.json"
+          dash=$(printf '\342\200\224')
+          nodash() { sed "s/ *$dash */, /g"; }
+          if ! jq -e '.verdict == "pass" or .verdict == "fail"' "$result" >/dev/null 2>&1; then
+            gh issue comment "$ISSUE" --body "QA could not reach a verdict. Run: $RUN_URL"
+            exit 1
+          fi
+          verdict=$(jq -r .verdict "$result")
+          summary=$(jq -r .summary "$result" | nodash)
+          if [ "$verdict" = "pass" ]; then
+            gh issue comment "$ISSUE" --body "$(printf '## QA passed\n\n%s\n\nRun: %s' "$summary" "$RUN_URL")"
+            gh issue close "$ISSUE" --reason completed
+            exit 0
+          fi
+          title=$(jq -r '.bug_title // "QA found a problem"' "$result" | nodash | head -c 200)
+          body=$(jq -r '.bug_body // ""' "$result" | nodash)
+          for label in bug dev-ft-ready; do gh label create "$label" --color D73A4A 2>/dev/null || true; done
+          bug=$(gh issue create --title "$title" --label bug --label dev-ft-ready \
+            --body "$(printf '%s\n\nFound by QA in #%s. Run: %s' "$body" "$ISSUE" "$RUN_URL")")
+          gh issue comment "$ISSUE" --body "$(printf '## QA failed\n\n%s\n\nBug for the developer: %s\n\nRun: %s' "$summary" "$bug" "$RUN_URL")"
+          gh issue close "$ISSUE" --reason "not planned"
+
+      - name: Summary
+        if: always()
+        env:
+          NUMBER: ${{ steps.guard.outputs.number }}
+          STATUS: ${{ job.status }}
+        run: echo "QA agent sobre #$NUMBER terminó con estado $STATUS." >> "$GITHUB_STEP_SUMMARY"

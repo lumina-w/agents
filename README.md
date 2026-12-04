@@ -26,6 +26,7 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 | Workflow | Purpose | Status |
 |---|---|---|
 | `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos |
+| `qa-agent.yml` | Claude QA agent: validates a change already merged into `dev` when an issue gets `testing-qa-ready`; closes it as completed when it passes, files a `bug` + `dev-ft-ready` issue for the dev agent when it fails. Never writes code. | Rolling out: luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page |
 | `automerge-dev.yml` | Arms merge-commit auto-merge on every non-draft PR into `dev` (not forks, not Dependabot). | In use by the 8 product repos |
 | `delete-merged-branches.yml` | Deletes remote branches whose PR was merged into `dev`, when the branch tip is still the PR head. | In use by the 8 product repos |
 | `docs-sync.yml` | Daily sync of a `<project>-docs` repo from the `dev` branch of its source repos. | In use by the 3 docs repos |
@@ -64,6 +65,7 @@ is the default branch of all product repos, so scheduled callers run from it.
 | Workflow | Callers (on `dev` and `stg`) |
 |---|---|
 | `dev-agent.yml` | terracore-back, terracore-front, terracore-page, okroot-back, okroot-front, okroot-page, blog-w, luminaw-page (`claude.yml`) |
+| `qa-agent.yml` | luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`qa.yml`) |
 | `automerge-dev.yml` | the same 8 (`automerge-dev.yml`) |
 | `delete-merged-branches.yml` | the same 8 (`delete-merged-branches.yml`, `30 4,16 * * *`) |
 | `shared-commitlint.yml` | the same 8 (`commit-lint.yml`); terracore-back with `install-dependencies: true` |
@@ -169,6 +171,9 @@ only the tools the runner image ships.
 | `dev-agent.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
 | | `DOCS_SOURCES_READ_TOKEN` | no | Read-only org token to clone `<project>-docs` as context |
 | | `PROMOTE_TOKEN` | no | Commits the checkpoint and marks the PR ready so PR workflows run again |
+| `qa-agent.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
+| | `PROMOTE_TOKEN` | no | Files the bug issue as a person, so the dev agent starts (writes by `GITHUB_TOKEN` start no workflow) |
+| | `DOCS_SOURCES_READ_TOKEN`, `NPM_PACKAGES_TOKEN` | no | Project docs as context; private `@lumina-w` packages |
 | `automerge-dev.yml` | `PROMOTE_TOKEN` | yes | Arms auto-merge; the resulting push to `dev` triggers the repo's workflows |
 | `delete-merged-branches.yml` | none | | Uses the workflow token (`contents: write`) |
 | `docs-sync.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
@@ -204,6 +209,11 @@ created it yet; `repo-sync.yml` fails its first step until it exists.
 
 Summary here; the full reference (modes, trigger rules, the nine layers,
 guardrails, checkpoint, labels) is in [`AGENTS.md`](AGENTS.md).
+
+Events sent by a bot are ignored to avoid loops, except bots listed in the
+org variable `AGENT_TRUSTED_BOTS` (comma separated logins, for example the
+Lumina OS GitHub App `<app-slug>[bot]`), which dispatches issues and `@claude`
+comments from the virtual office. `qa-agent.yml` follows the same rule.
 
 The agent works from a labeled issue to a PR against `dev`, and stops there.
 The rest of the flow belongs to the repo's workflows:
