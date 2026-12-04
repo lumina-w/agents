@@ -815,9 +815,9 @@ other jobs are not part of this workflow: secret scanning is unified on
 `shared-gitleaks.yml`, and the dependency audit already has its own
 `shared-security-audit-node.yml`.
 
-The `gate` job also uses the caller's `runner-label`, so consumers on the
-organization's self-hosted runner do not need GitHub-hosted runner capacity
-for this final check.
+The `gate` job also uses the caller's `runner-label` (in every shared CI
+workflow), so consumers on the organization's self-hosted runner do not need
+GitHub-hosted runner capacity for this final check.
 
 - Caller trigger: `pull_request` to `main`, `stg`, `dev`
 - Permissions: `contents: read` per job
