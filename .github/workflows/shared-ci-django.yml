@@ -175,9 +175,9 @@ jobs:
 
   gate:
     name: gate
-    # Always ubuntu-latest: trivial job, keeps it off the organization's
-    # single-slot self-hosted runner queue.
-    runs-on: ubuntu-latest
+    # Match the caller's runner so the gate does not require paid GitHub-hosted
+    # capacity when the product jobs use the organization's self-hosted runner.
+    runs-on: ${{ startsWith(inputs.runner-label, '[') && fromJSON(inputs.runner-label) || inputs.runner-label || 'ubuntu-latest' }}
     needs: [lint-and-test, docker-build]
     if: always()
     steps:
