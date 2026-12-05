@@ -15,7 +15,7 @@
 #                      (the Lumina OS GitHub App dispatches issues and @claude comments);
 #                      one run per issue/PR at a time
 #   2. Toolchain       python | npm | pnpm with the repo's versions, deps preinstalled
-#   3. Environment     repo env vars for local checks (never secrets)
+#   3. Environment     optional PostgreSQL/Redis, repo env vars for local checks (never secrets)
 #   4. Context         CLAUDE.md, AGENTS.md, extra repo docs, .claude/skills and the
 #                      project docs repo (<project>-docs), read-only
 #   5. Commands        done-criteria commands of the repo + a few extras; nothing else
@@ -48,6 +48,10 @@ on:
       python_version:
         type: string
         default: ""
+      python_version_file:
+        description: e.g. .python-version (used when python_version is empty)
+        type: string
+        default: ""
       python_cache_path:
         description: Requirements file used as pip cache key
         type: string
@@ -63,6 +67,18 @@ on:
         description: Installs dependencies before the agent starts, e.g. "npm ci"
         type: string
         default: ""
+      setup_command:
+        description: Extra setup after install, e.g. "pnpm exec playwright install --with-deps chromium"
+        type: string
+        default: ""
+      postgres:
+        description: Start PostgreSQL 16 on localhost:5432 (db test_db, user test_user, password test_pass)
+        type: boolean
+        default: false
+      redis:
+        description: Start Redis 7 on localhost:6379
+        type: boolean
+        default: false
       env_vars:
         description: KEY=value per line for local checks (no secrets)
         type: string
@@ -129,6 +145,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      packages: read
       id-token: write
       actions: read
     steps:
@@ -212,6 +229,7 @@ jobs:
         uses: actions/setup-python@v7
         with:
           python-version: ${{ inputs.python_version }}
+          python-version-file: ${{ inputs.python_version == '' && inputs.python_version_file || '' }}
           cache: ${{ inputs.python_cache_path != '' && 'pip' || '' }}
           cache-dependency-path: ${{ inputs.python_cache_path }}
 
@@ -227,7 +245,23 @@ jobs:
           node-version-file: ${{ inputs.node_version == '' && inputs.node_version_file || '' }}
           cache: ${{ inputs.toolchain }}
 
-      # 3. Environment
+      # 3. Services and environment
+      - name: Start PostgreSQL
+        if: steps.mode.outputs.mode != 'skip' && inputs.postgres
+        run: |
+          set -euo pipefail
+          docker run -d --name agent-postgres -p 5432:5432 -e POSTGRES_DB=test_db -e POSTGRES_USER=test_user -e POSTGRES_PASSWORD=test_pass postgres:16
+          for _ in $(seq 1 30); do docker exec agent-postgres pg_isready -U test_user -d test_db && exit 0; sleep 2; done
+          echo "PostgreSQL no arrancó."; exit 1
+
+      - name: Start Redis
+        if: steps.mode.outputs.mode != 'skip' && inputs.redis
+        run: |
+          set -euo pipefail
+          docker run -d --name agent-redis -p 6379:6379 redis:7
+          for _ in $(seq 1 30); do [ "$(docker exec agent-redis redis-cli ping)" = "PONG" ] && exit 0; sleep 1; done
+          echo "Redis no arrancó."; exit 1
+
       - name: Export repo env vars
         if: steps.mode.outputs.mode != 'skip' && inputs.env_vars != ''
         env:
@@ -235,18 +269,22 @@ jobs:
         run: printf '%s\n' "$ENV_VARS" | sed 's/^[[:space:]]*//' | grep -E '^[A-Za-z_][A-Za-z0-9_]*=' >> "$GITHUB_ENV"
 
       - name: Install dependencies
-        if: steps.mode.outputs.mode != 'skip' && inputs.install_command != ''
+        if: steps.mode.outputs.mode != 'skip' && (inputs.install_command != '' || inputs.setup_command != '')
         env:
           INSTALL_COMMAND: ${{ inputs.install_command }}
-          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
+          SETUP_COMMAND: ${{ inputs.setup_command }}
+          # The org token when there is one, otherwise the workflow token (packages: read).
+          NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN || github.token }}
+          TOOLCHAIN: ${{ inputs.toolchain }}
         run: |
           set -euo pipefail
           cleanup() { rm -f "$HOME/.npmrc"; }
-          if [ -n "$NPM_PACKAGES_TOKEN" ]; then
+          if [ -n "$NPM_PACKAGES_TOKEN" ] && [ "$TOOLCHAIN" != "python" ]; then
             trap cleanup EXIT
             printf '%s\n' "@lumina-w:registry=https://npm.pkg.github.com" "//npm.pkg.github.com/:_authToken=\${NPM_PACKAGES_TOKEN}" >> "$HOME/.npmrc"
           fi
-          bash -c "$INSTALL_COMMAND"
+          [ -z "$INSTALL_COMMAND" ] || bash -c "$INSTALL_COMMAND"
+          [ -z "$SETUP_COMMAND" ] || bash -c "$SETUP_COMMAND"
 
       # 4. Project docs (read-only, outside the workspace so they can never be committed)
       - name: Fetch project docs

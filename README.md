@@ -25,7 +25,7 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 
 | Workflow | Purpose | Status |
 |---|---|---|
-| `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos |
+| `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos, Lumina OS and Mikairo |
 | `qa-agent.yml` | Claude QA agent: validates a change already merged into `dev` when an issue gets `testing-qa-ready`; closes it as completed when it passes, files a `bug` + `dev-ft-ready` issue for the dev agent when it fails. Never writes code. | Rolling out: luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page |
 | `automerge-dev.yml` | Arms merge-commit auto-merge on every non-draft PR into `dev` (not forks, not Dependabot). | In use by the 8 product repos |
 | `delete-merged-branches.yml` | Deletes remote branches whose PR was merged into `dev`, when the branch tip is still the PR head. | In use by the 8 product repos |
@@ -64,14 +64,14 @@ is the default branch of all product repos, so scheduled callers run from it.
 
 | Workflow | Callers (on `dev` and `stg`) |
 |---|---|
-| `dev-agent.yml` | terracore-back, terracore-front, terracore-page, okroot-back, okroot-front, okroot-page, blog-w, luminaw-page (`claude.yml`) |
+| `dev-agent.yml` | terracore-back, terracore-front, terracore-page, okroot-back, okroot-front, okroot-page, blog-w, luminaw-page, luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`claude.yml`) |
 | `qa-agent.yml` | luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`qa.yml`) |
-| `automerge-dev.yml` | the same 8 (`automerge-dev.yml`) |
-| `delete-merged-branches.yml` | the same 8 (`delete-merged-branches.yml`, `30 4,16 * * *`) |
-| `shared-commitlint.yml` | the same 8 (`commit-lint.yml`); terracore-back with `install-dependencies: true` |
-| `shared-pr-title.yml` | the same 8 (`pr-title.yml`); terracore-back with `install-dependencies: true` |
-| `shared-validate-pr-base.yml` | the same 8 (`validate-pr-base.yml`) |
-| `shared-promote-dev-to-stg.yml` | the same 8 (`promote-dev-to-stg.yml`, `0 10 * * *`) |
+| `automerge-dev.yml` | the first 8 `dev-agent.yml` callers (`automerge-dev.yml`) |
+| `delete-merged-branches.yml` | the first 8 `dev-agent.yml` callers (`delete-merged-branches.yml`, `30 4,16 * * *`) |
+| `shared-commitlint.yml` | the first 8 `dev-agent.yml` callers (`commit-lint.yml`); terracore-back with `install-dependencies: true` |
+| `shared-pr-title.yml` | the first 8 `dev-agent.yml` callers (`pr-title.yml`); terracore-back with `install-dependencies: true` |
+| `shared-validate-pr-base.yml` | the first 8 `dev-agent.yml` callers (`validate-pr-base.yml`) |
+| `shared-promote-dev-to-stg.yml` | the first 8 `dev-agent.yml` callers (`promote-dev-to-stg.yml`, `0 10 * * *`) |
 | `shared-claude-code-review.yml` | okroot-back, okroot-front, okroot-page, blog-w, luminaw-page (`claude-code-review.yml`) |
 | `shared-codeql.yml` | terracore-back, terracore-front (`codeql.yml`, Mondays 06:00 UTC plus push/PR), terracore-page (`codeql.yml`, `workflow_dispatch` only) |
 | `shared-security-audit-node.yml` | terracore-front (`security.yml`), terracore-page (`ci.yml`), okroot-page (`ci.yml`) |
@@ -257,6 +257,7 @@ jobs:
       contents: write
       pull-requests: write
       issues: write
+      packages: read
       id-token: write
       actions: read
     secrets: inherit
@@ -271,8 +272,9 @@ jobs:
         npm run build
 ```
 
-Fix mode needs both a workflow named `CI` and the `workflow_run` trigger in
-the caller. luminaw-page has a `CI` workflow (`ci.yml` on `dev` and `stg`, not
+Fix mode needs the `workflow_run` trigger in the caller, listing the names of
+the repo's PR check workflows (`[CI]`, or `[CI, Product CI]` when there are
+more). luminaw-page has a `CI` workflow (`ci.yml` on `dev` and `stg`, not
 yet on `main`), but its `claude.yml` only listens to `issues` and
 `issue_comment`, so it still has no fix mode. The other seven callers have
 both.
@@ -282,10 +284,12 @@ both.
 | Input | Required | Default | Use |
 |---|---|---|---|
 | `toolchain` | yes | | `python`, `npm`, `pnpm` or `none` |
-| `python_version` | | | Python version of the repo |
+| `python_version` / `python_version_file` | | | Python version, or a file such as `.python-version` (used when `python_version` is empty) |
 | `python_cache_path` | | | Requirements file used as the pip cache key |
 | `node_version` / `node_version_file` | | | Node version, or a file such as `.nvmrc` (used when `node_version` is empty) |
 | `install_command` | | | Installs dependencies before the agent starts (`npm ci`, `pnpm install --frozen-lockfile`, `pip install -r ...`) |
+| `setup_command` | | | Extra setup after install, e.g. `pnpm exec playwright install --with-deps chromium` |
+| `postgres` / `redis` | | `false` | Start PostgreSQL 16 on `localhost:5432` (`test_db`, `test_user`, `test_pass`) / Redis 7 on `localhost:6379` |
 | `env_vars` | | | `KEY=value` per line for local checks. Never secrets |
 | `verify_commands` | yes | | The repo's done-criteria commands from its `CLAUDE.md`, one per line. The only checks the agent may run |
 | `extra_allowed_tools` | | | Extra Claude Code permission rules, one per line (`Bash(npm run format)`) |
@@ -311,6 +315,11 @@ both.
 | okroot-page | npm, Node 22 | lint, build | okroot-docs |
 | blog-w | npm, Node 20 | lint, build | luminaw-docs |
 | luminaw-page | npm, `.nvmrc` | format:check, build | luminaw-docs |
+| luminaw-os-back | Python, `.python-version` | check, `makemigrations --check`, test | |
+| luminaw-os-front | pnpm, Node 24 | format:check, lint, typecheck, test, build | |
+| mikairo-back | Python 3.12, PostgreSQL, Redis | pytest, ruff, black, mypy, check, `makemigrations --check` | mikairo-docs |
+| mikairo-front | pnpm, `.nvmrc`, Playwright | api:check, lint, format:check, typecheck, test, build, test:e2e | mikairo-docs |
+| mikairo-page | pnpm, `.nvmrc`, Playwright | typecheck, lint, format:check, test, build, test:e2e | mikairo-docs |
 
 ### Trying it
 
