@@ -98,6 +98,6 @@ one: check its presence as the existing workflows do (a step that writes
 
 ## Who reads this repo
 
-Besides the callers, `luminaw-docs` lists `agents` (branch `main`) as a
-source of its daily docs sync, so the README and `AGENTS.md` on `main` feed
-the organization's docs.
+Besides the callers, the `lumina-w` docs sync (`docs/lumina-w/` in
+`luminaw-os-back`) lists `agents` (branch `main`) as a source, so the README
+and `AGENTS.md` on `main` feed the organization's internal docs.
