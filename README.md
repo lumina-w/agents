@@ -295,6 +295,7 @@ both.
 | `extra_allowed_tools` | | | Extra Claude Code permission rules, one per line (`Bash(npm run format)`) |
 | `context_files` | | | Repo docs to read besides `CLAUDE.md` and `AGENTS.md` |
 | `docs_repo` | | | The project's docs repo (`terracore-docs`, `okroot-docs`, `luminaw-docs`), read-only context |
+| `standards_repo` / `standards_ref` | | `engineering-standards` / `main` | Engineering standards read before every run, starting with `docs/claude-instructions.md` (how the owner works). Cloned read-only with `DOCS_SOURCES_READ_TOKEN` when set, anonymously otherwise. Empty `standards_repo` skips it. The QA agent takes the same inputs |
 | `checkpoint_file` | | `.claude/CHECKPOINT.md` | Checkpoint the workflow commits to each PR |
 | `base_branch` | | `dev` | Branch the agent starts from and opens PRs against |
 | `model` / `small_model` | | `opus` / `sonnet` | Model for full runs, and for `dev-ft-small` and iterate |

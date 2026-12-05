@@ -16,8 +16,9 @@
 #                      one run per issue/PR at a time
 #   2. Toolchain       python | npm | pnpm with the repo's versions, deps preinstalled
 #   3. Environment     optional PostgreSQL/Redis, repo env vars for local checks (never secrets)
-#   4. Context         CLAUDE.md, AGENTS.md, extra repo docs, .claude/skills and the
-#                      project docs repo (<project>-docs), read-only
+#   4. Context         engineering-standards (docs/claude-instructions.md first), CLAUDE.md,
+#                      AGENTS.md, extra repo docs, .claude/skills and the project docs
+#                      repo (<project>-docs), read-only
 #   5. Commands        done-criteria commands of the repo + a few extras; nothing else
 #   6. Guardrails      no merge, no force push, no push to dev/stg/main, no .env reads
 #   7. Feedback        waits for PR checks and fixes; CI failures re-trigger in fix mode
@@ -99,6 +100,13 @@ on:
         description: Project docs repo in the org, e.g. terracore-docs (read-only context)
         type: string
         default: ""
+      standards_repo:
+        description: Engineering standards repo in the org, read-only context read before every run (empty to skip)
+        type: string
+        default: engineering-standards
+      standards_ref:
+        type: string
+        default: main
       checkpoint_file:
         type: string
         default: .claude/CHECKPOINT.md
@@ -302,6 +310,25 @@ jobs:
           chmod -R a-w "$dir"
           echo "dir=$dir" >> "$GITHUB_OUTPUT"
 
+      - name: Fetch engineering standards
+        id: standards
+        if: steps.mode.outputs.mode != 'skip' && inputs.standards_repo != ''
+        env:
+          TOKEN: ${{ secrets.DOCS_SOURCES_READ_TOKEN }}
+          STANDARDS_REPO: ${{ inputs.standards_repo }}
+          STANDARDS_REF: ${{ inputs.standards_ref }}
+        run: |
+          set -euo pipefail
+          dir="$RUNNER_TEMP/engineering-standards"
+          auth=""; [ -n "$TOKEN" ] && auth="x-access-token:${TOKEN}@"
+          if ! git clone --quiet --depth 1 --branch "$STANDARDS_REF" "https://${auth}github.com/${GITHUB_REPOSITORY_OWNER}/${STANDARDS_REPO}.git" "$dir"; then
+            echo "::warning::No se pudo leer $STANDARDS_REPO: el agente corre sin los estándares de ingeniería."
+            exit 0
+          fi
+          rm -rf "$dir/.git"
+          chmod -R a-w "$dir"
+          echo "dir=$dir" >> "$GITHUB_OUTPUT"
+
       # 5. Commands and context list for the prompt
       - name: Build allowlist and context
         id: prep
@@ -317,6 +344,7 @@ jobs:
           MAX_TURNS: ${{ inputs.max_turns }}
           SMALL_MAX_TURNS: ${{ inputs.small_max_turns }}
           DOCS_DIR: ${{ steps.docs.outputs.dir }}
+          STANDARDS_DIR: ${{ steps.standards.outputs.dir }}
         run: |
           set -euo pipefail
           clean() { sed 's/^[[:space:]]*//;s/[[:space:]]*$//' | grep -v '^$' || true; }
@@ -352,13 +380,16 @@ jobs:
           if [ "$SIZE" = "small" ]; then m="$SMALL_MODEL"; t="$SMALL_MAX_TURNS"; else m="$MODEL"; t="$MAX_TURNS"; fi
           echo "model=$m" >> "$GITHUB_OUTPUT"; echo "turns=$t" >> "$GITHUB_OUTPUT"
           mkdir -p "$RUNNER_TEMP/agent-out"
-          add_dir="--add-dir $RUNNER_TEMP/agent-out"; [ -n "$DOCS_DIR" ] && add_dir="$add_dir --add-dir $DOCS_DIR"
+          add_dir="--add-dir $RUNNER_TEMP/agent-out"; [ -n "$DOCS_DIR" ] && add_dir="$add_dir --add-dir $DOCS_DIR"; [ -n "$STANDARDS_DIR" ] && add_dir="$add_dir --add-dir $STANDARDS_DIR"
           echo "add_dir=$add_dir" >> "$GITHUB_OUTPUT"
           {
             echo 'verify<<EOF_VERIFY'
             printf '%s\n' "$VERIFY" | clean | sed 's/.*/- `&`/'
             echo 'EOF_VERIFY'
             echo 'context<<EOF_CONTEXT'
+            if [ -n "$STANDARDS_DIR" ]; then
+              echo "- Engineering standards of the organization (read-only): \`$STANDARDS_DIR\`. Read \`docs/claude-instructions.md\` first: it is how the owner works, and its rules apply to you within the limits of your task below. Then read what the task touches in \`docs/claude-git-flow.md\`, \`docs/engineering-standard/\` and \`docs/release-standard.md\`. Where they say to ask the owner or wait for confirmation, comment on the issue or PR and stop. The repo's own CLAUDE.md wins for rules specific to the repo."
+            fi
             for f in CLAUDE.md AGENTS.md $(printf '%s\n' "$CONTEXT" | clean); do
               if [ -f "$f" ]; then echo "- \`$f\`"; fi
             done
