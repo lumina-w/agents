@@ -4,11 +4,10 @@
 # ci.yml (identical on dev, stg and main).
 #
 # docker-build only builds the image locally to catch a broken Dockerfile
-# before merge; it never pushes. It always runs on ubuntu-latest and is never
-# parametrizable through runner-label, because the organization's self-hosted
-# runners are rootless containers with no Docker daemon inside the job (see
-# "Runner selection" in the README), so docker/build-push-action cannot run
-# there at all.
+# before merge; it never pushes. It needs a Docker daemon, which the build
+# runner does not have, so it runs on docker-runner-label: ubuntu-latest by
+# default, the product's image runner for a private repo (see "Runner
+# selection" in the README).
 
 name: CI Vite + React (reusable)
 
@@ -24,6 +23,10 @@ on:
       context:
         type: string
         default: '.'
+      docker-runner-label:
+        description: Runner for the jobs that need a Docker daemon. Empty is ubuntu-latest; a private repo passes its image runner, e.g. '["self-hosted", "image", "mikairo"]'
+        type: string
+        default: ''
       dockerfile:
         description: Dockerfile path from the repo root. Empty uses <context>/Dockerfile
         type: string
@@ -79,7 +82,7 @@ jobs:
 
   docker-build:
     name: Docker build (frontend)
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.docker-runner-label, '[') && fromJSON(inputs.docker-runner-label) || inputs.docker-runner-label || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes-docker }}
     permissions:
       contents: read

@@ -164,6 +164,15 @@ whole organization. A job can only use them if it needs no `services:`,
 `container:`, container actions (`runs: using: docker`) or `apt-get`, and
 only the tools the runner image ships.
 
+Each product also has build runners `["self-hosted", "build", "<product>"]` of
+the same kind, and can have image runners `["self-hosted", "image", "<product>"]`:
+ephemeral runners with their own Docker engine (sysbox) for the Docker jobs of
+private repos (`docs/runner-standard.md` in `lumina-w/engineering-standards`).
+`shared-ci-django.yml` (`docker-build`, `test-in-image`) and
+`shared-ci-vite-react.yml` (`docker-build`) send their Docker jobs to
+`docker-runner-label` (empty is `ubuntu-latest`); `shared-cd-docker-publish.yml`
+takes the image runner through `runner-label`.
+
 ### Secrets by workflow
 
 | Workflow | Secret | Required | Use |
