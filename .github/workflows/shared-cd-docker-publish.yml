@@ -6,7 +6,9 @@
 # The image gets a single tag, <tag-prefix>-<full commit sha>. With trivy-scan
 # the image is built into the local daemon first, scanned (fails on any fixable
 # CRITICAL) and only then pushed, reusing the same layers, so the pushed image
-# is the one that was scanned. The dispatch only fires on a real push: a manual
+# is the one that was scanned. Both builds use the BuildKit layer cache in the
+# GitHub Actions cache (container dependencies standard): an unchanged
+# lockfile reuses the dependency layer instead of installing again. The dispatch only fires on a real push: a manual
 # workflow_dispatch run has no guaranteed target branch.
 #
 # Permissions come from the caller job: contents: read and packages: write,
@@ -36,6 +38,14 @@ on:
         description: Tag prefix (stg, main, prod). Also sent as the dispatch payload environment
         type: string
         required: true
+      target:
+        description: Dockerfile stage to build (the runtime stage under the container dependencies standard). Empty builds the last stage
+        type: string
+        default: ''
+      cache:
+        description: Reuse and save the BuildKit layer cache in the GitHub Actions cache, so an unchanged lockfile never reinstalls dependencies
+        type: boolean
+        default: true
       build-args:
         description: Non-secret build args, KEY=value per line. Secret ones go in the BUILD_ARGS secret
         type: string
@@ -114,6 +124,8 @@ jobs:
           username: ${{ github.actor }}
           password: ${{ github.token }}
 
+      - uses: docker/setup-buildx-action@v4
+
       - name: Extract image metadata
         id: meta
         uses: docker/metadata-action@v6
@@ -130,6 +142,8 @@ jobs:
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
+          target: ${{ inputs.target }}
+          cache-from: ${{ inputs.cache && format('type=gha,scope=cd-{0}', inputs.target || 'image') || '' }}
           load: true
           push: false
           tags: ${{ steps.meta.outputs.tags }}
@@ -161,6 +175,9 @@ jobs:
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
+          target: ${{ inputs.target }}
+          cache-from: ${{ inputs.cache && format('type=gha,scope=cd-{0}', inputs.target || 'image') || '' }}
+          cache-to: ${{ inputs.cache && format('type=gha,mode=max,scope=cd-{0}', inputs.target || 'image') || '' }}
           push: true
           tags: ${{ steps.meta.outputs.tags }}
           labels: ${{ steps.meta.outputs.labels }}

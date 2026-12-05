@@ -153,7 +153,22 @@ jobs:
           NPM_PACKAGES_TOKEN: ${{ secrets.NPM_PACKAGES_TOKEN }}
         run: pnpm install --frozen-lockfile
 
+      # Browsers are cached by Playwright version (container dependencies
+      # standard, projects without an image): a run downloads them only when
+      # the lockfile moves Playwright.
+      - name: Resolve Playwright version
+        id: playwright
+        run: echo "version=$(pnpm exec playwright --version | awk '{print $2}')" >> "$GITHUB_OUTPUT"
+
+      - name: Cache Playwright browsers
+        id: playwright-cache
+        uses: actions/cache@v6
+        with:
+          path: ~/.cache/ms-playwright
+          key: playwright-${{ runner.os }}-${{ steps.playwright.outputs.version }}-chromium
+
       - name: Install Playwright browsers
+        if: steps.playwright-cache.outputs.cache-hit != 'true'
         # No --with-deps: the runner image already ships Chrome's system libraries
         # and a job cannot apt-get (no sudo).
         run: pnpm exec playwright install chromium

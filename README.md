@@ -596,7 +596,10 @@ Origin: the `lint-build-test` and `docker-build` jobs of terracore-front's
 `ci.yml` (identical on `dev`, `stg` and `main`). `lint-build-test` installs
 with `npm ci` and runs the format check, lint, tests and the production build
 in that order. `docker-build` only builds the image, without pushing it, to
-catch a broken Dockerfile before merge.
+catch a broken Dockerfile before merge. It uses Buildx and the layer cache
+scope `cd-image` that `shared-cd-docker-publish.yml` also uses, so an
+unchanged lockfile reuses the dependency layer ([container dependencies
+standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/container-dependencies-standard.md)).
 
 `docker-build` always runs on `ubuntu-latest` and ignores `runner-label`: the
 organization's self-hosted runners are rootless containers with no Docker
@@ -735,13 +738,24 @@ runs on `ubuntu-latest`: `docker compose build` itself needs a Docker
 daemon, so it is never parameterized to `runner-label`.
 
 ruff and black run from the repo root, where `pyproject.toml` lives, not
-from `working-directory`. black is unpinned by default, matching
-terracore-back today (the repo pins ruff but not black yet); set
-`black-version` to pin it.
+from `working-directory`. A linter the requirements file already installs
+is used as is; only a missing one is installed, ruff at `ruff-version` and
+black at `black-version` (unpinned when empty).
+
+`docker-build` builds the compose services with `docker buildx bake` and a
+BuildKit layer cache per service (scope `compose-<service>`).
+
+**Tests inside the image** ([container dependencies standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/container-dependencies-standard.md)):
+set `test-image-target` to the Dockerfile stage that holds the dependencies
+and the test tooling (`dev`). Then `test-in-image` replaces `lint-and-test`:
+it builds that stage once with the layer cache, mounts the checkout at
+`/workspace` and runs `test-commands` inside it with `test-env`, against a
+PostgreSQL service container (`postgres-image`). Nothing is installed on the
+runner. It needs a Docker daemon, so it runs on `ubuntu-latest`.
 
 - Caller trigger: the repo's CI (`pull_request`)
-- Permissions: `contents: read` (both jobs)
-- Checks: `Lint & test (pytest)`, `Docker build (backend)` and `gate` (green only when both of the above are, so branch protection can require one name regardless of stack)
+- Permissions: `contents: read` (every job)
+- Checks: `Lint & test (pytest)` or, with `test-image-target`, `Lint & test (in image)`; `Docker build (backend)` and `gate` (green only when the jobs that ran are, so branch protection can require one name regardless of stack). Require `gate`, not the test job's name, when adopting `test-image-target`
 
 | Input | Type | Default | Use |
 |---|---|---|---|
@@ -752,7 +766,12 @@ terracore-back today (the repo pins ruff but not black yet); set
 | `ruff-version` | string | `'0.16.0'` | ruff version |
 | `black-version` | string | `''` | Empty installs the latest black, unpinned (today's terracore-back behavior) |
 | `compose-file` | string | `'docker-compose.prod.yml'` | Compose file built by `docker-build`, relative to `working-directory` |
-| `compose-services` | string | `'web nginx'` | Space-separated services passed to `docker compose build` |
+| `compose-services` | string | `'web nginx'` | Space-separated compose services built by `docker-build` |
+| `test-image-target` | string | `''` | Dockerfile stage with dependencies and test tooling. Set: checks run inside it (`test-in-image`) instead of on the runner |
+| `dockerfile` | string | `''` | Dockerfile for `test-image-target`, from the root. Empty uses `<working-directory>/Dockerfile` |
+| `postgres-image` | string | `'postgres:17-alpine'` | PostgreSQL service image for `test-in-image` |
+| `test-env` | string | the `lint-and-test` env | `KEY=value` lines passed to the test container |
+| `test-commands` | string | ruff, black, `check`, `makemigrations --check`, pytest | Bash run in the test container from `/workspace`; `WORKING_DIR` holds `working-directory` |
 | `timeout-minutes-test` | number | `20` | Time limit of `lint-and-test` |
 | `timeout-minutes-docker` | number | `15` | Time limit of `docker-build` |
 
@@ -779,7 +798,9 @@ Builds the image, scans it with Trivy (optional; fails on any fixable
 CRITICAL), pushes it to GHCR with the tag `<tag-prefix>-<full sha>` and, if
 asked, sends a `repository_dispatch`. With the scan on, the pushed image is
 the one that was scanned. The dispatch only fires on a real `push`, never on
-`workflow_dispatch`.
+`workflow_dispatch`. Both builds use Buildx and the BuildKit layer cache in
+the GitHub Actions cache (scope `cd-<target>`, `cd-image` without a target),
+so an unchanged lockfile never reinstalls dependencies.
 
 - Caller trigger: `push` to `stg` or `main` (and `workflow_dispatch` to republish without notifying)
 - Permissions (granted by the caller): `contents: read` and `packages: write`; `contents: write` when dispatching to the same repo without `DISPATCH_TOKEN`
@@ -797,6 +818,8 @@ the one that was scanned. The dispatch only fires on a real `push`, never on
 | `build-args` | string | `''` | Non-secret build args, `KEY=value` per line |
 | `environment` | string | `''` | GitHub Environment of the job. Empty binds none |
 | `trivy-scan` | boolean | `true` | Scans the image before pushing it |
+| `target` | string | `''` | Dockerfile stage to build (`runtime` under the container dependencies standard). Empty builds the last stage |
+| `cache` | boolean | `true` | Reuses and saves the BuildKit layer cache |
 | `dispatch-event` | string | `''` | `repository_dispatch` event type. Empty sends nothing |
 | `dispatch-target-repo` | string | `''` | `owner/repo` that receives the dispatch. Empty uses the current repo |
 | `timeout-minutes` | number | `15` | Job time limit |
@@ -830,7 +853,8 @@ Three jobs for an Astro/pnpm repo: `quality` (Prettier, ESLint, `astro check`,
 Vitest with coverage), `build` (needs `quality`, warns instead of failing when
 `dist/` exceeds `dist-size-warning-mb`) and `e2e` (needs `quality`, installs
 only the Chromium browser, no `--with-deps`, since the runner image already
-ships Chrome's system libraries and a job cannot `apt-get`). `ci.yml`'s two
+ships Chrome's system libraries and a job cannot `apt-get`; the browser is
+cached by Playwright version and downloaded only when the lockfile moves it). `ci.yml`'s two
 other jobs are not part of this workflow: secret scanning is unified on
 `shared-gitleaks.yml`, and the dependency audit already has its own
 `shared-security-audit-node.yml`.
