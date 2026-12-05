@@ -296,6 +296,13 @@ requires branches to be up to date and a second PR would wait for the first.
   If Claude runs but writes none, the script says so, instead of reporting
   "no changes that need Claude" next to the docs assigned to Claude. The sync
   of 2026-09-23 in luminaw-docs produced that contradiction before v4.6.0.
+- Manual edits: the docs are also edited by hand, so Claude keeps text the
+  code does not contradict, never changes a `[DECISIÓN]` line, a price, an
+  editorial rule, the positioning, authorized claims or objections, and marks
+  a conflict with the code as `[PENDIENTE]` instead of fixing it. Types in
+  `docs.bounded` (for example `commercial`) are managed, but Claude may only
+  change what depends on the code there: features per plan, limits, verified
+  URLs and contradictions between code and offer.
 - Guards: only `.md` files directly in `docs.dir` and its `.docs-sync/`
   report may change, so in a code repo nothing outside the folder can; Claude
   cannot touch `changelog`, `checkpoint` or protected docs; one current file

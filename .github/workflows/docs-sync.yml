@@ -109,6 +109,7 @@ jobs:
             echo "org=$(jq -r '.org' "$c")"
             echo "today=$(TZ="$TZ_NAME" date +%F)"
             echo "protected=$(jq -r '(.docs.protected // []) | join(", ")' "$c")"
+            echo "bounded=$(jq -r '(.docs.bounded // []) | join(", ") | if . == "" then "ninguno" else . end' "$c")"
             echo "full=$full"
           } >> "$GITHUB_OUTPUT"
 
@@ -147,6 +148,7 @@ jobs:
             "design": r"(\.css$|tailwind\.config|-spec\.md$|DESIGN\.md$|/styles/|/components/ui/|/tokens)",
             "context": r"(package\.json$|requirements|pyproject\.toml$|Dockerfile|docker-compose|/settings/|CLAUDE\.md$|AGENTS\.md$|README\.md$|astro\.config|vite\.config|next\.config|\.github/workflows/|netlify\.toml$|\.nvmrc$)",
             "product": r"(/pages/|/features/|urls\.py$|api_router\.py$|constants\.ts$|/views\.py$|serializers|plan)",
+            "commercial": r"(/pages/|/features/|urls\.py$|constants\.ts$|/views\.py$|serializers|plan|pric|billing|payment|checkout|subscription|trial|limit)",
             "rollback-main": r"(deploy[^/]*\.sh$|\.github/workflows/cd-|docker-compose\.prod|deploy-on-dispatch)",
             "git-flow": r"(\.github/workflows/|CLAUDE\.md$|commitlint|lefthook|CONTRIBUTING\.md$)",
             "secrets-organizacion": r"\.github/workflows/",
@@ -251,6 +253,9 @@ jobs:
 
             ## Reglas
             1. El repo fuente es la verdad. Cada afirmación sale de un archivo o commit que leíste. Si no se puede verificar, escribe "No verificado". Nunca adivines.
+            1b. Estos docs también se editan a mano. Conserva el texto que el código no contradice: no lo reescribas ni lo reordenes por estilo. Nunca cambies ni borres una línea marcada `[DECISIÓN]`, ni precios, reglas editoriales, posicionamiento, claims autorizados u objeciones. Si el código contradice algo de eso, no lo corrijas: márcalo `[PENDIENTE]` con la evidencia y repórtalo.
+            1c. Docs acotados: ${{ steps.cfg.outputs.bounded }}. En ellos solo puedes cambiar lo que depende del código (qué funcionalidades existen y en qué plan, límites, URLs verificadas, contradicciones entre el código y la oferta); todo lo demás queda como está.
+            1d. Cuando cites otro doc, nómbralo por su tipo (`product`), no por nombre de archivo: los archivos cambian de fecha.
             2. Un archivo por tipo en la carpeta de los docs: `${{ steps.cfg.outputs.prefix }}<tipo>-YYYY-MM-DD.md`, con la fecha de la última actualización real. Si cambias un doc, renómbralo con `git mv` a `${{ steps.cfg.outputs.prefix }}<tipo>-${{ steps.cfg.outputs.today }}.md` y actualiza su línea "Última actualización". Si no cambia, no lo renombres. Si falta un tipo de la lista, créalo solo con lo verificable.
             3. Docs protegidos: ${{ steps.cfg.outputs.protected }}. Nunca los edites; si el código los contradice, repórtalo.
             4. `status`: conteos, pendientes, ramas y hallazgos abiertos; marca como resuelto lo que el código ya resolvió.
