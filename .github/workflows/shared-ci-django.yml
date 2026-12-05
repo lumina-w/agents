@@ -263,34 +263,26 @@ jobs:
 
       - uses: docker/setup-buildx-action@v4
 
-      # One cache scope per service, so services never overwrite each
-      # other's layers.
-      - name: Resolve bake targets and cache
-        id: bake
+      # Exposes the Actions cache runtime to the buildx CLI below (type=gha).
+      - uses: crazy-max/ghaction-github-runtime@v4
+
+      # No push: this only proves the images still build. Run from
+      # working-directory, like `docker compose build`, so the compose file and
+      # its build contexts resolve the same way. One cache scope per service,
+      # so services never overwrite each other's layers.
+      - name: Build backend images
+        working-directory: ${{ inputs.working-directory }}
         env:
+          COMPOSE_FILE: ${{ inputs.compose-file }}
           COMPOSE_SERVICES: ${{ inputs.compose-services }}
         run: |
           read -ra services <<< "$COMPOSE_SERVICES"
-          {
-            echo "targets=$(IFS=,; echo "${services[*]}")"
-            echo "set<<EOF"
-            for svc in "${services[@]}"; do
-              echo "$svc.cache-from=type=gha,scope=compose-$svc"
-              echo "$svc.cache-to=type=gha,mode=max,scope=compose-$svc"
-            done
-            echo "EOF"
-          } >> "$GITHUB_OUTPUT"
-
-      # No push: this only proves the images still build.
-      - name: Build backend images
-        uses: docker/bake-action@v7
-        with:
-          source: .
-          workdir: ${{ inputs.working-directory }}
-          files: ${{ inputs.compose-file }}
-          targets: ${{ steps.bake.outputs.targets }}
-          set: ${{ steps.bake.outputs.set }}
-          push: false
+          set_args=()
+          for svc in "${services[@]}"; do
+            set_args+=(--set "$svc.cache-from=type=gha,scope=compose-$svc")
+            set_args+=(--set "$svc.cache-to=type=gha,mode=max,scope=compose-$svc")
+          done
+          docker buildx bake -f "$COMPOSE_FILE" "${set_args[@]}" "${services[@]}"
 
   gate:
     name: gate

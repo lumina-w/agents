@@ -732,7 +732,7 @@ from `working-directory`. A linter the requirements file already installs
 is used as is; only a missing one is installed, ruff at `ruff-version` and
 black at `black-version` (unpinned when empty).
 
-`docker-build` builds the compose services with `docker/bake-action` and a
+`docker-build` builds the compose services with `docker buildx bake` and a
 BuildKit layer cache per service (scope `compose-<service>`).
 
 **Tests inside the image** ([container dependencies standard](https://github.com/lumina-w/engineering-standards/blob/main/docs/engineering-standard/container-dependencies-standard.md)):
