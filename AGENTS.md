@@ -12,9 +12,13 @@ Two things live in this file:
 
 ## Working on this repo
 
-- Every file here is a reusable workflow (`on: workflow_call` only) that
-  production repos call through the `v4` tag. A change reaches them only when
-  a tag moves, but a bad tag move breaks every caller at once.
+- Every file here is an AI agent reusable workflow (`on: workflow_call` only)
+  that production repos call through the major tag. A change reaches them
+  only when a tag moves, but a bad tag move breaks every caller at once.
+- `v4` is frozen at `v4.21.0`: callers still use the shared CI/CD and flow
+  workflows that moved to `lumina-w/engineering-standards` on 2026-12-05, and
+  those files only exist up to that release. The next release is `v5.0.0`
+  (see `CONTRIBUTING.md`). Shared CI/CD changes go to engineering-standards.
 - Branch from `main`, one PR per task, never push to `main` and never move a
   tag unless the task asks for a release.
 - Commits and PR titles: `<type>(<scope>): <description>`, scope mandatory,
@@ -196,7 +200,8 @@ The caller job must grant `contents: write`, `pull-requests: write`,
 ### Runner
 
 `runner-label` (default `''`, `ubuntu-latest`) picks the runner, with the same
-values as the `shared-*.yml` workflows (see the README). On the organization's
+values as the shared workflows of `lumina-w/engineering-standards` (see the
+README). On the organization's
 ephemeral runners the run holds the only job slot for up to `timeout_minutes`,
 and the runner image must ship `gh` and the repo's toolchain.
 
