@@ -266,10 +266,11 @@ jobs:
       # Exposes the Actions cache runtime to the buildx CLI below (type=gha).
       - uses: crazy-max/ghaction-github-runtime@v4
 
-      # No push: this only proves the images still build. Run from
-      # working-directory, like `docker compose build`, so the compose file and
-      # its build contexts resolve the same way. One cache scope per service,
-      # so services never overwrite each other's layers.
+      # No push: this only proves the images still build. compose-file is
+      # relative to working-directory; bake runs from the compose file's own
+      # directory because that is where Compose resolves build contexts. One
+      # cache scope per service, so services never overwrite each other's
+      # layers.
       - name: Build backend images
         working-directory: ${{ inputs.working-directory }}
         env:
@@ -282,7 +283,8 @@ jobs:
             set_args+=(--set "$svc.cache-from=type=gha,scope=compose-$svc")
             set_args+=(--set "$svc.cache-to=type=gha,mode=max,scope=compose-$svc")
           done
-          docker buildx bake -f "$COMPOSE_FILE" "${set_args[@]}" "${services[@]}"
+          cd "$(dirname "$COMPOSE_FILE")"
+          docker buildx bake -f "$(basename "$COMPOSE_FILE")" "${set_args[@]}" "${services[@]}"
 
   gate:
     name: gate
