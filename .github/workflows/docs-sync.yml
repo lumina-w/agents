@@ -50,6 +50,10 @@ on:
         description: Override the turn limit for any mode (0 = 70 incremental, 150 full)
         type: number
         default: 0
+      runner-label:
+        description: Runner to use. Empty is ubuntu-latest, a single label picks that self-hosted runner, a JSON array needs all of its labels
+        type: string
+        default: ""
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
@@ -62,7 +66,7 @@ on:
 
 jobs:
   sync:
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.runner-label, '[') && fromJSON(inputs.runner-label) || inputs.runner-label || 'ubuntu-latest' }}
     timeout-minutes: 45
     permissions:
       contents: write
