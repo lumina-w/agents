@@ -17,7 +17,16 @@
 #
 # docker-build always runs on ubuntu-latest: `docker compose build` needs a
 # Docker daemon, which the organization's ephemeral runner does not have. It
-# is never parameterized to runner-label.
+# is never parameterized to runner-label. It builds through Buildx bake with
+# the BuildKit layer cache in the GitHub Actions cache, so an unchanged
+# lockfile reuses the dependency layer.
+#
+# Container dependencies standard: with test-image-target set, test-in-image
+# replaces lint-and-test. It builds that Dockerfile stage once (dependencies
+# and tooling come from the image, with the layer cache), mounts the checkout
+# and runs test-commands inside it against a PostgreSQL service container.
+# Nothing is installed on the runner. Without it, lint-and-test keeps the
+# host install for repos that have not adopted the dev stage yet.
 
 name: CI Django (reusable)
 
@@ -54,6 +63,41 @@ on:
         description: Space-separated services passed to `docker compose build`
         type: string
         default: 'web nginx'
+      test-image-target:
+        description: Dockerfile stage with the dependencies and test tooling (`dev`). Set it to run the checks inside the image instead of installing on the runner
+        type: string
+        default: ''
+      dockerfile:
+        description: Dockerfile for test-image-target, relative to the repo root. Empty uses <working-directory>/Dockerfile
+        type: string
+        default: ''
+      postgres-image:
+        description: PostgreSQL service image for test-in-image; use the version production runs
+        type: string
+        default: 'postgres:17-alpine'
+      test-env:
+        description: KEY=value lines passed to the test container. The database is test_db / test_user / test_pass on localhost:5432
+        type: string
+        default: |
+          DJANGO_SETTINGS_MODULE=config.settings.ci
+          SECRET_KEY=ci-only-not-used-in-production
+          DEBUG=True
+          ALLOWED_HOSTS=localhost
+          DB_NAME=test_db
+          DB_USER=test_user
+          DB_PASSWORD=test_pass
+          DB_HOST=localhost
+          DB_PORT=5432
+      test-commands:
+        description: Bash run inside the test image from the repo root (mounted at /workspace); WORKING_DIR holds working-directory
+        type: string
+        default: |
+          ruff check .
+          black --check .
+          cd "$WORKING_DIR"
+          python3 -m django check
+          python3 -m django makemigrations --check --dry-run
+          python3 -m pytest --tb=short -q
       timeout-minutes-test:
         type: number
         default: 20
@@ -66,6 +110,7 @@ permissions: {}
 jobs:
   lint-and-test:
     name: Lint & test (pytest)
+    if: inputs.test-image-target == ''
     runs-on: ${{ startsWith(inputs.runner-label, '[') && fromJSON(inputs.runner-label) || inputs.runner-label || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes-test }}
     permissions:
@@ -110,19 +155,21 @@ jobs:
           fi
           pip install -r "$req"
 
-      # black is only pinned when black-version is set: ruff is pinned so its
-      # rule set does not shift under CI between runs, but the repo pins
-      # black nowhere yet.
-      - name: Install linters
+      # A linter the requirements file already pins is used as installed
+      # (container dependencies standard: tools come from the lockfile). Only
+      # a missing one is installed here, ruff at ruff-version and black at
+      # black-version, or unpinned when that is empty.
+      - name: Install missing linters
         working-directory: ${{ github.workspace }}
         env:
           RUFF_VERSION: ${{ inputs.ruff-version }}
           BLACK_VERSION: ${{ inputs.black-version }}
         run: |
-          if [ -n "$BLACK_VERSION" ]; then
-            pip install "ruff==$RUFF_VERSION" "black==$BLACK_VERSION"
-          else
-            pip install "ruff==$RUFF_VERSION" black
+          need=()
+          python3 -m ruff --version >/dev/null 2>&1 || need+=("ruff==$RUFF_VERSION")
+          python3 -m black --version >/dev/null 2>&1 || need+=("black${BLACK_VERSION:+==$BLACK_VERSION}")
+          if [ "${#need[@]}" -gt 0 ]; then
+            pip install "${need[@]}"
           fi
 
       - name: ruff check
@@ -148,6 +195,60 @@ jobs:
       - name: Run tests
         run: python3 -m pytest --tb=short -q
 
+  test-in-image:
+    name: Lint & test (in image)
+    if: inputs.test-image-target != ''
+    # Needs a Docker daemon for the build and the PostgreSQL service.
+    runs-on: ubuntu-latest
+    timeout-minutes: ${{ inputs.timeout-minutes-test }}
+    permissions:
+      contents: read
+    services:
+      postgres:
+        image: ${{ inputs.postgres-image }}
+        env:
+          POSTGRES_DB: test_db
+          POSTGRES_USER: test_user
+          POSTGRES_PASSWORD: test_pass
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd "pg_isready -U test_user -d test_db"
+          --health-interval 5s
+          --health-timeout 5s
+          --health-retries 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: docker/setup-buildx-action@v4
+
+      - name: Build test image
+        uses: docker/build-push-action@v7
+        with:
+          context: ${{ inputs.working-directory }}
+          file: ${{ inputs.dockerfile }}
+          target: ${{ inputs.test-image-target }}
+          load: true
+          push: false
+          tags: ci-test-image:${{ github.sha }}
+          cache-from: type=gha,scope=ci-${{ inputs.test-image-target }}
+          cache-to: type=gha,mode=max,scope=ci-${{ inputs.test-image-target }}
+
+      # The checkout is mounted over /workspace so the run sees the root
+      # files (pyproject.toml) as well; dependencies come only from the image.
+      - name: Run checks in the test image
+        env:
+          TEST_ENV: ${{ inputs.test-env }}
+          TEST_COMMANDS: ${{ inputs.test-commands }}
+          WORKING_DIR: ${{ inputs.working-directory }}
+          IMAGE: ci-test-image:${{ github.sha }}
+        run: |
+          printf '%s\n' "$TEST_ENV" > "$RUNNER_TEMP/test.env"
+          docker run --rm --network host --user 0 \
+            --env-file "$RUNNER_TEMP/test.env" -e WORKING_DIR="$WORKING_DIR" \
+            -v "$GITHUB_WORKSPACE:/workspace" -w /workspace \
+            --entrypoint bash "$IMAGE" -euo pipefail -c "$TEST_COMMANDS"
+
   docker-build:
     name: Docker build (backend)
     # Always ubuntu-latest, never runner-label: `docker compose build` needs a
@@ -160,25 +261,43 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
-      # No push: this only proves the images still build.
-      - name: Build backend images
-        working-directory: ${{ inputs.working-directory }}
+      - uses: docker/setup-buildx-action@v4
+
+      # One cache scope per service, so services never overwrite each
+      # other's layers.
+      - name: Resolve bake targets and cache
+        id: bake
         env:
-          COMPOSE_FILE: ${{ inputs.compose-file }}
           COMPOSE_SERVICES: ${{ inputs.compose-services }}
         run: |
-          # COMPOSE_SERVICES is a trusted, space-separated input (never
-          # PR-controlled text), and the word split is intentional: each
-          # word is its own service.
-          # shellcheck disable=SC2086
-          docker compose -f "$COMPOSE_FILE" build $COMPOSE_SERVICES
+          read -ra services <<< "$COMPOSE_SERVICES"
+          {
+            echo "targets=$(IFS=,; echo "${services[*]}")"
+            echo "set<<EOF"
+            for svc in "${services[@]}"; do
+              echo "$svc.cache-from=type=gha,scope=compose-$svc"
+              echo "$svc.cache-to=type=gha,mode=max,scope=compose-$svc"
+            done
+            echo "EOF"
+          } >> "$GITHUB_OUTPUT"
+
+      # No push: this only proves the images still build.
+      - name: Build backend images
+        uses: docker/bake-action@v7
+        with:
+          source: .
+          workdir: ${{ inputs.working-directory }}
+          files: ${{ inputs.compose-file }}
+          targets: ${{ steps.bake.outputs.targets }}
+          set: ${{ steps.bake.outputs.set }}
+          push: false
 
   gate:
     name: gate
     # Match the caller's runner so the gate does not require paid GitHub-hosted
     # capacity when the product jobs use the organization's self-hosted runner.
     runs-on: ${{ startsWith(inputs.runner-label, '[') && fromJSON(inputs.runner-label) || inputs.runner-label || 'ubuntu-latest' }}
-    needs: [lint-and-test, docker-build]
+    needs: [lint-and-test, test-in-image, docker-build]
     if: always()
     steps:
       - name: Check required jobs

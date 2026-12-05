@@ -86,11 +86,18 @@ jobs:
     steps:
       - uses: actions/checkout@v7
 
+      - uses: docker/setup-buildx-action@v4
+
+      # Same cache scope as shared-cd-docker-publish, so a PR reuses the
+      # dependency layer the last deploy built and installs nothing when the
+      # lockfile did not change (container dependencies standard).
       - uses: docker/build-push-action@v7
         with:
           context: ${{ inputs.context }}
           file: ${{ inputs.dockerfile }}
           push: false
+          cache-from: type=gha,scope=cd-image
+          cache-to: type=gha,mode=max,scope=cd-image
           secrets: |
             npm_token=${{ secrets.NPM_PACKAGES_TOKEN }}
 
