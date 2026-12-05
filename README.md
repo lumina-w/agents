@@ -155,7 +155,8 @@ Every `shared-*.yml`, `dev-agent.yml`, `automerge-dev.yml` and
 | a label, e.g. `terracore-vps` | the self-hosted runner with that label |
 | a JSON array, e.g. `'["self-hosted", "build", "lumina-w"]'` | a runner that has all those labels |
 
-`docs-sync.yml` has no runner input: it always runs on `ubuntu-latest`.
+`docs-sync.yml` accepts it too. A private caller needs a self-hosted runner,
+since the organization has no GitHub-hosted minutes for private repos.
 
 The organization's ephemeral runners carry `["self-hosted", "build", "lumina-w"]`:
 one single-use runner per job in a rootless Docker container on the build VPS,
@@ -459,7 +460,8 @@ and also accept `workflow_dispatch` with `force`.
 - The incremental limit was 40 turns until v4.6.0. The scheduled run of
   luminaw-docs on 2026-09-24 needed 53 and failed, so it is 70 now.
 - Optional inputs `model` and `max_turns` override both modes. `auto_merge`
-  (`true`) and `config_path` (`docs-sync.config.yml`) are also inputs.
+  (`true`), `config_path` (`docs-sync.config.yml`) and `runner-label` (empty,
+  `ubuntu-latest`) are also inputs.
 - Report: `.docs-sync/last-report.md` is written by Claude, followed by a
   section written by the script. Each run starts without the previous report.
   If Claude runs but writes none, the script says so, instead of reporting
