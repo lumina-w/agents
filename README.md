@@ -26,7 +26,7 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 |---|---|---|
 | `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos, Lumina OS and Mikairo |
 | `qa-agent.yml` | Claude QA agent: validates a change already merged into `dev` when an issue gets `testing-qa-ready`; closes it as completed when it passes, files a `bug` + `dev-ft-ready` issue for the dev agent when it fails. Never writes code. | Rolling out: luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page |
-| `docs-sync.yml` | Daily sync of a `<project>-docs` repo from the `dev` branch of its source repos. | No active caller on `dev` since 2026-12-04 (see [Who calls what](#who-calls-what)) |
+| `docs-sync.yml` | Daily sync of a project's internal docs folder from the `dev` branch of its source repos. | Moving to `luminaw-os-back` (see [Who calls what](#who-calls-what)) |
 | `shared-claude-code-review.yml` | Claude code review with inline comments on the PR. | In use by 5 repos |
 
 ## Moved to engineering-standards
@@ -56,7 +56,7 @@ for `docs-sync.yml` on 2026-12-05.
 | `dev-agent.yml` | terracore-back, terracore-front, terracore-page, okroot-back, okroot-front, okroot-page, blog-w, luminaw-page, luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`claude.yml`) |
 | `qa-agent.yml` | luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`qa.yml`) |
 | `shared-claude-code-review.yml` | okroot-back, okroot-front, okroot-page, blog-w, luminaw-page (`claude-code-review.yml`) |
-| `docs-sync.yml` | none on `dev` since 2026-12-04: terracore-docs, okroot-docs and luminaw-docs removed their caller (`docs-daily-sync.yml`) and `docs-sync.config.yml` when they became public user guides. The caller still exists on the `main` branch of the three repos until their next promotion; luminaw-docs' default branch is `main`, so its schedule can still fire there |
+| `docs-sync.yml` | luminaw-os-back (`docs-sync.yml`, one job per project: `docs/lumina-w`, `docs/products/okroot`, `docs/products/terracore`), once its caller PR merges and `v5` exists. The three `*-docs` repos removed their caller (`docs-daily-sync.yml`) from `dev` on 2026-12-04, when they became public user guides; it still exists on their `main` until the next promotion, and luminaw-docs' default branch is `main`, so its schedule can still fire there |
 
 `wavival/wavival.dev` is in the personal account, not in the organization,
 and does not call any of these workflows.
@@ -261,12 +261,21 @@ both.
 <!-- docs-sync:start -->
 ### `docs-sync.yml`
 
-Keeps each `lumina-w/<project>-docs` repo current from the `dev` branch of the
-project's source repos. Each docs repo has a thin caller
-(`docs-daily-sync.yml`) and a `docs-sync.config.yml` that lists the source
-repos, the managed and protected docs and the weekday of the full audit.
-The three callers ran at `0 11 * * *` (06:00 in Bogotá) until they were
-removed on 2026-12-04, and also accepted `workflow_dispatch` with `force`.
+Keeps the internal docs of each Lúmina W project current from the `dev`
+branch of the project's source repos. The docs live in `luminaw-os-back`
+(`docs/lumina-w/`, `docs/products/<product>/`) since 2026-12-04; before that
+each project had a `lumina-w/<project>-docs` repo, now public user guides.
+
+Each project has a `docs-sync.config.yml` in its docs folder that lists the
+source repos, the managed and protected docs, the weekday of the full audit
+and, since `v5.0.0`, `docs.dir`: the folder that holds the docs (default the
+repo root, the old layout). The caller passes it as `config_path`. Everything
+the sync reads or writes is relative to that folder: the dated docs, the
+state in `<dir>/.docs-sync/` and the report. One repo can host several
+projects with one job each; the PR branch and title carry the project slug
+(`docs/daily-sync-<project>-<date>-<run>`) so parallel jobs do not collide.
+In luminaw-os-back the jobs are staggered an hour apart, because `dev`
+requires branches to be up to date and a second PR would wait for the first.
 
 | Case | What happens | Model |
 |---|---|---|
@@ -281,21 +290,25 @@ removed on 2026-12-04, and also accepted `workflow_dispatch` with `force`.
   luminaw-docs on 2026-09-24 needed 53 and failed, so it is 70 now.
 - Optional inputs `model` and `max_turns` override both modes. `auto_merge`
   (`true`) and `config_path` (`docs-sync.config.yml`) are also inputs.
-- Report: `.docs-sync/last-report.md` is written by Claude, followed by a
+- Report: `<dir>/.docs-sync/last-report.md` is written by Claude, followed by a
   section written by the script. Each run starts without the previous report.
   If Claude runs but writes none, the script says so, instead of reporting
   "no changes that need Claude" next to the docs assigned to Claude. The sync
   of 2026-09-23 in luminaw-docs produced that contradiction before v4.6.0.
-- Guards: only root `.md` files of the docs repo; Claude cannot touch
-  `changelog`, `checkpoint` or protected docs; one current file per doc type.
+- Guards: only `.md` files directly in `docs.dir` and its `.docs-sync/`
+  report may change, so in a code repo nothing outside the folder can; Claude
+  cannot touch `changelog`, `checkpoint` or protected docs; one current file
+  per managed doc type (other dated files in the folder are left alone).
 - Publishing: a PR against `base_branch` (default `dev`, so the sync follows
   `dev -> stg -> main` like any other change) with auto-merge, or a direct push
   to that branch if the organization does not let Actions open PRs. The sync
-  also reads its state (`.docs-sync/state.json`) from `base_branch`. Before
+  also reads its state (`<dir>/.docs-sync/state.json`) from `base_branch`; a
+  project's first sync starts without one. Before
   v4.15.0 it always targeted `main`, which `validate-pr-base` rejects.
 - No Google Drive mirror (removed on 2026-09-23): the docs live only in
   GitHub.
-- luminaw-docs also reads this repo (`agents`, branch `main`) as a source.
+- The `lumina-w` project (`docs/lumina-w/` in luminaw-os-back) also reads
+  this repo (`agents`, branch `main`) as a source.
 <!-- docs-sync:end -->
 
 ### `shared-claude-code-review.yml`
