@@ -2,13 +2,14 @@
 
 Central repo of the AI agent workflows of the `lumina-w` organization: the
 Claude dev agent, the Claude QA agent, the Claude code review and the daily
-docs sync. Every workflow here declares only `on: workflow_call`: it does
+docs sync. Every AI workflow here declares only `on: workflow_call`: it does
 nothing by itself. Each product repo keeps a thin caller that sets the
 triggers and calls the workflow pinned to the major tag, so the logic lives
-once, here.
+once, here. The repo's own `automerge.yml` and `release.yml` are callers of
+engineering-standards workflows (see [Versioning](#versioning)).
 
-- **Current version:** `v4`, which points to `v4.21.0` (commit `1ffd7da`).
-  `v4` is frozen there; see [Versioning](#versioning).
+- **Current version:** `v5`, moved automatically on every release (the first
+  is `v5.0.0`). `v4` is frozen at `v4.21.0`; see [Versioning](#versioning).
 - **Docs in this repo:**
   - `README.md` (this file): what each workflow does, who uses it, how to call it.
   - [`AGENTS.md`](AGENTS.md): the dev agent in detail (modes, layers, guardrails, checkpoint).
@@ -78,14 +79,14 @@ permissions:
   id-token: write
 jobs:
   review:
-    uses: lumina-w/agents/.github/workflows/shared-claude-code-review.yml@v4
+    uses: lumina-w/agents/.github/workflows/shared-claude-code-review.yml@v5
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
 ```
 
 Rules that apply to every workflow:
 
-- **Pin `@v4`,** never `@main` or a branch. `@v4.Y.Z` pins one exact release.
+- **Pin `@v5`,** never `@main` or a branch. `@v5.Y.Z` pins one exact release.
 - **Triggers belong to the caller.** The workflows only declare
   `workflow_call`.
 - **Permissions:** each job here declares its minimum permissions, and the
@@ -178,7 +179,7 @@ jobs:
       (github.event_name == 'issues' && (github.event.label.name == 'dev-ft-ready' || github.event.label.name == 'dev-ft-small')) ||
       (github.event_name == 'issue_comment' && github.event.issue.pull_request && contains(github.event.comment.body, '@claude')) ||
       (github.event_name == 'workflow_run' && github.event.workflow_run.event == 'pull_request' && github.event.workflow_run.conclusion == 'failure')
-    uses: lumina-w/agents/.github/workflows/dev-agent.yml@v4
+    uses: lumina-w/agents/.github/workflows/dev-agent.yml@v5
     permissions:
       contents: write
       pull-requests: write
@@ -337,27 +338,34 @@ the same ref cancels the review in progress.
 
 ## Versioning
 
-Callers always point to the major tag (`@v4`), never to `main`. Each merged
-change that alters what callers run gets an immutable `vN.Y.Z` tag and moves
-the major tag to it, the same scheme as GitHub's official actions. Docs-only
-changes ride with the next release.
+Callers always point to the major tag (`@v5`), never to `main`. Releases are
+automatic: every PR into `main` gets auto-merge armed (`automerge.yml`), and
+every merge into `main` runs `release.yml`, which calls engineering-standards'
+`shared-release-main-only.yml`. It reads the titles of the PRs merged since
+the last `vN.Y.Z` tag, creates the next immutable tag and its GitHub release,
+and moves the major tag to it, the same scheme as GitHub's official actions.
+Nobody tags by hand. The PR title decides the increment:
 
-| Kind of change | Examples | What to do | Callers |
+| PR title | Examples | Release | Callers |
 |---|---|---|---|
-| Compatible | Fix, removing a step, a new optional input or secret | Tag `vN.Y.Z` and move `vN` | No change |
-| Breaking | New required input or secret, renaming or removing an input or a workflow | New major tag (`vN+1`, `vN+1.0.0`) | A PR in each caller to move to the new major |
+| `fix`, `perf` | A bug fix | `vN.Y.(Z+1)`, `vN` moves | No change |
+| `feat` | A new optional input or secret, a new workflow | `vN.(Y+1).0`, `vN` moves | No change |
+| `!` after the type, or `BREAKING CHANGE:` in the PR body | A new required input or secret, renaming or removing an input or a workflow, a changed check name callers depend on | `v(N+1).0.0` and a new `vN+1` | A PR in each caller to move to the new major |
+| Anything else (`docs`, `ci`, `refactor`, `chore`, ...) | Docs-only changes | None; rides with the next release | No change |
 
 **`v4` is frozen at `v4.21.0`.** The move to engineering-standards removed
 workflows that callers still use, which is a breaking change: moving `v4`
-past `v4.21.0` would break every caller that has not migrated. So the next
-release of this repo is `v5.0.0`, with a new `v5` tag, and each caller of
+past `v4.21.0` would break every caller that has not migrated. So the first
+release after the move is `v5.0.0`, with a new `v5` tag, and each caller of
 the AI workflows moves from `@v4` to `@v5` in its own PR, ideally the same PR
 that moves its other callers to engineering-standards. Until a repo moves,
 it keeps running the AI workflows as of `v4.21.0`.
 
-Rollback: move the major tag back to the previous `vN.Y.Z`.
+Rollback: move the major tag back to the previous `vN.Y.Z` by hand.
 
-Tags today: `v4.0.0` to `v4.21.0`, with `v4` on `v4.21.0`. The older majors
-`v2` and `v3` still exist; no caller in the organization uses them.
+Tags: `v4.0.0` to `v4.21.0` (manual), with `v4` frozen on `v4.21.0`;
+`v5.0.0` onward are created by `release.yml`, with `v5` on the latest. The
+older majors `v2` and `v3` still exist; no caller in the organization uses
+them.
 
 The full procedure is in [`CONTRIBUTING.md`](CONTRIBUTING.md).

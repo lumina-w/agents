@@ -1,0 +1,21 @@
+# Releases on every merge into main: computes vX.Y.Z from the merged PR titles,
+# creates the tag and the GitHub release, and moves the major tag the callers
+# pin. See "Versioning" in README.md.
+name: Release
+
+on:
+  push:
+    branches: [main]
+
+permissions: {}
+
+jobs:
+  release:
+    permissions:
+      contents: write
+      pull-requests: read
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-main-only.yml@8fc322d327bf9bd90b451a62b12b68bce7ecebd3 # engineering-standards main after #52
+    with:
+      move-major-tag: true
+    secrets:
+      PROMOTE_TOKEN: ${{ secrets.PROMOTE_TOKEN }}
