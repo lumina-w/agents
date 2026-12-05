@@ -102,14 +102,14 @@ Rules that apply to every workflow:
 
 ### Runner selection (`runner-label`)
 
-`dev-agent.yml`, `qa-agent.yml` and `shared-claude-code-review.yml` accept
-`runner-label`, with the same values as the shared workflows of
-engineering-standards: empty (default) is `ubuntu-latest`, a single label
-picks the self-hosted runner with that label, and a JSON array such as
-`'["self-hosted", "build", "lumina-w"]'` picks a runner with all of those
-labels. The runner standard is `docs/runner-standard.md` in
-engineering-standards. `docs-sync.yml` has no runner input: it always runs
-on `ubuntu-latest`.
+`dev-agent.yml`, `qa-agent.yml`, `shared-claude-code-review.yml` and
+`docs-sync.yml` accept `runner-label`, with the same values as the shared
+workflows of engineering-standards: empty (default) is `ubuntu-latest`, a
+single label picks the self-hosted runner with that label, and a JSON array
+such as `'["self-hosted", "build", "lumina-w"]'` picks a runner with all of
+those labels. A private caller needs a self-hosted runner, since the
+organization has no GitHub-hosted minutes for private repos. The runner
+standard is `docs/runner-standard.md` in engineering-standards.
 
 ### Secrets by workflow
 
@@ -280,7 +280,8 @@ removed on 2026-12-04, and also accepted `workflow_dispatch` with `force`.
 - The incremental limit was 40 turns until v4.6.0. The scheduled run of
   luminaw-docs on 2026-09-24 needed 53 and failed, so it is 70 now.
 - Optional inputs `model` and `max_turns` override both modes. `auto_merge`
-  (`true`) and `config_path` (`docs-sync.config.yml`) are also inputs.
+  (`true`), `config_path` (`docs-sync.config.yml`) and `runner-label` (empty,
+  `ubuntu-latest`) are also inputs.
 - Report: `.docs-sync/last-report.md` is written by Claude, followed by a
   section written by the script. Each run starts without the previous report.
   If Claude runs but writes none, the script says so, instead of reporting
