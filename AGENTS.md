@@ -12,15 +12,18 @@ Two things live in this file:
 
 ## Working on this repo
 
-- Every file here is an AI agent reusable workflow (`on: workflow_call` only)
-  that production repos call through the major tag. A change reaches them
-  only when a tag moves, but a bad tag move breaks every caller at once.
+- Every reusable workflow here is an AI agent workflow (`on: workflow_call`
+  only) that production repos call through the major tag. Every merge into
+  `main` releases automatically and can move that tag (`release.yml`), so a
+  bad merge breaks every caller at once. `automerge.yml` and `release.yml` are
+  the repo's own callers of engineering-standards workflows.
 - `v4` is frozen at `v4.21.0`: callers still use the shared CI/CD and flow
   workflows that moved to `lumina-w/engineering-standards` on 2026-12-05, and
-  those files only exist up to that release. The next release is `v5.0.0`
-  (see `CONTRIBUTING.md`). Shared CI/CD changes go to engineering-standards.
-- Branch from `main`, one PR per task, never push to `main` and never move a
-  tag unless the task asks for a release.
+  those files only exist up to that release. Releases from `v5.0.0` on are
+  automatic (see `CONTRIBUTING.md`). Shared CI/CD changes go to
+  engineering-standards.
+- Branch from `main`, one PR per task, never push to `main` and never create
+  or move a tag by hand: the PR title decides the release.
 - Commits and PR titles: `<type>(<scope>): <description>`, scope mandatory,
   72 characters max. Workflow changes use `ci`, docs use `docs`.
 - Everything new is in English: comments, step names, docs, commits, PRs. The
@@ -39,7 +42,7 @@ Two things live in this file:
 
 `dev-agent.yml` runs Claude Code (`anthropics/claude-code-action@v1`) inside
 a consumer repo. Each consumer has a short `.github/workflows/claude.yml` that
-calls it with `@v4` and passes what is specific to the repo: toolchain,
+calls it with `@v4` today (`@v5` once it migrates) and passes what is specific to the repo: toolchain,
 install command, done-criteria commands, extra tools, context docs and docs
 repo. The logic exists only here.
 
