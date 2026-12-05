@@ -15,9 +15,10 @@
 # terracore-back today (the repo pins ruff but not black yet); set
 # black-version to pin it once a repo wants that.
 #
-# docker-build always runs on ubuntu-latest: `docker compose build` needs a
-# Docker daemon, which the organization's ephemeral runner does not have. It
-# is never parameterized to runner-label. It builds through Buildx bake with
+# docker-build and test-in-image need a Docker daemon, which the build runner
+# does not have: they run on docker-runner-label (ubuntu-latest by default, the
+# product's image runner for a private repo, see docs/runner-standard.md in
+# engineering-standards). docker-build builds through Buildx bake with
 # the BuildKit layer cache in the GitHub Actions cache, so an unchanged
 # lockfile reuses the dependency layer.
 #
@@ -34,7 +35,11 @@ on:
   workflow_call:
     inputs:
       runner-label:
-        description: Runner for lint-and-test. docker-build always runs on ubuntu-latest
+        description: Runner for lint-and-test and gate
+        type: string
+        default: ''
+      docker-runner-label:
+        description: Runner for the jobs that need a Docker daemon. Empty is ubuntu-latest; a private repo passes its image runner, e.g. '["self-hosted", "image", "mikairo"]'
         type: string
         default: ''
       python-version:
@@ -199,7 +204,7 @@ jobs:
     name: Lint & test (in image)
     if: inputs.test-image-target != ''
     # Needs a Docker daemon for the build and the PostgreSQL service.
-    runs-on: ubuntu-latest
+    runs-on: ${{ startsWith(inputs.docker-runner-label, '[') && fromJSON(inputs.docker-runner-label) || inputs.docker-runner-label || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes-test }}
     permissions:
       contents: read
@@ -251,10 +256,9 @@ jobs:
 
   docker-build:
     name: Docker build (backend)
-    # Always ubuntu-latest, never runner-label: `docker compose build` needs a
-    # Docker daemon, which the organization's ephemeral self-hosted runner
-    # does not have.
-    runs-on: ubuntu-latest
+    # `docker compose build` needs a Docker daemon: ubuntu-latest or the
+    # product's image runner, never the build runner.
+    runs-on: ${{ startsWith(inputs.docker-runner-label, '[') && fromJSON(inputs.docker-runner-label) || inputs.docker-runner-label || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes-docker }}
     permissions:
       contents: read
