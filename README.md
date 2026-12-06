@@ -27,8 +27,8 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 |---|---|---|
 | `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos, Lumina OS and Mikairo |
 | `qa-agent.yml` | Claude QA agent: validates a change already merged into `dev` when an issue gets `testing-qa-ready`; closes it as completed when it passes, files a `bug` + `dev-ft-ready` issue for the dev agent when it fails. Never writes code. | Rolling out: luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page |
-| `docs-sync.yml` | Daily sync of a project's internal docs folder from the `dev` branch of its source repos. | Moving to `luminaw-os-back` (see [Who calls what](#who-calls-what)) |
-| `shared-claude-code-review.yml` | Claude code review with inline comments on the PR. | In use by 5 repos |
+| `docs-sync.yml` | Daily sync of a project's internal docs folder from the `dev` branch of its source repos. | In use by luminaw-os-back (see [Who calls what](#who-calls-what)) |
+| `shared-claude-code-review.yml` | Claude code review with inline comments on the PR. | In use by 7 repos |
 
 ## Moved to engineering-standards
 
@@ -40,24 +40,27 @@ On 2026-12-05 every workflow that is not an AI agent moved to
 reference is `docs/shared-workflows.md` there, and the caller migration plan
 is its `ROADMAP.md`.
 
-The files are gone from `main` here, but not from the callers: they still
-call `lumina-w/agents/.github/workflows/<file>@v4`, which resolves to
-`v4.21.0`, the last release that contains them. That is why `v4` must not
-move past `v4.21.0` until no caller in the organization references a moved
-file. Migrated callers point to `lumina-w/engineering-standards/...@vX.Y.Z`.
+The files are gone from `main` here. Migrated callers point to
+`lumina-w/engineering-standards/...@vX.Y.Z`; the repos that still call
+`lumina-w/agents/.github/workflows/<file>@v4` (resolved to `v4.21.0`, the
+last release that contains them) are listed in engineering-standards'
+`ROADMAP.md`. That is why `v4` must not move past `v4.21.0` until no caller
+in the organization references a moved file.
 
 ## Who calls what
 
-Verified on 2026-09-25 by reading the `uses: lumina-w/agents/...@v4` lines on
-the `dev`, `stg` and `main` branches of every repo in the organization, and
-for `docs-sync.yml` on 2026-12-05.
+Verified on 2026-12-05 on the `dev` branch of every repo in the
+organization. Every caller below pins `@v5`, except terracore-back,
+mikairo-back, mikairo-front, mikairo-page and mikairo-docs, which still pin `@v4` until
+their move to engineering-standards (`v4.21.0` has the same inputs, so they
+keep working).
 
 | Workflow | Callers (on `dev` and `stg`) |
 |---|---|
 | `dev-agent.yml` | terracore-back, terracore-front, terracore-page, okroot-back, okroot-front, okroot-page, blog-w, luminaw-page, luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`claude.yml`) |
 | `qa-agent.yml` | luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page (`qa.yml`) |
-| `shared-claude-code-review.yml` | okroot-back, okroot-front, okroot-page, blog-w, luminaw-page (`claude-code-review.yml`) |
-| `docs-sync.yml` | luminaw-os-back (`docs-sync.yml`, one job per project: `docs/lumina-w`, `docs/products/okroot`, `docs/products/terracore`), once its caller PR merges and `v5` exists. The three `*-docs` repos removed their caller (`docs-daily-sync.yml`) from `dev` on 2026-12-04, when they became public user guides; it still exists on their `main` until the next promotion, and luminaw-docs' default branch is `main`, so its schedule can still fire there |
+| `shared-claude-code-review.yml` | terracore-back, terracore-front, okroot-back, okroot-front, okroot-page, blog-w, luminaw-page (`claude-code-review.yml`) |
+| `docs-sync.yml` | luminaw-os-back (`docs-sync.yml`, one job per project: `docs/lumina-w`, `docs/products/okroot`, `docs/products/terracore`), pinned to `@v5`; its first run, on 2026-12-05, opened luminaw-os-back#67. The `*-docs` repos removed their caller (`docs-daily-sync.yml`) and `docs-sync.config.yml` from `dev` on 2026-12-04, when they became public user guides; both files are still on `stg` and `main` of okroot-docs and terracore-docs until the next promotions (luminaw-docs and mikairo-docs no longer have them on any branch) |
 
 `wavival/wavival.dev` is in the personal account, not in the organization,
 and does not call any of these workflows.

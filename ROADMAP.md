@@ -4,15 +4,19 @@ Pending work for this repo.
 
 ## Next
 
-- **Move the AI callers to `@v5`.** The shared CI/CD and flow workflows
-  moved to `lumina-w/engineering-standards` on 2026-12-05, so `v4` stays
-  frozen at `v4.21.0` (see `CONTRIBUTING.md`); `release.yml` cuts `v5.0.0`
-  and `v5` automatically on the merge that adds it. Move each repo's
-  `dev-agent.yml`, `qa-agent.yml` and `shared-claude-code-review.yml` callers
-  to `@v5` in the same PR that moves its other callers to engineering-standards
-  (plan in that repo's `ROADMAP.md`).
-- **Point `docs-sync.yml` at luminaw-os-back.** `docs.dir` support ships in
-  `v5.0.0`, which the caller in luminaw-os-back (one job per project) pins.
-  Remove the leftover `docs-daily-sync.yml` and
-  `docs-sync.config.yml` from the `main` branch of the three `*-docs` repos
-  through their normal promotion.
+- **Finish moving the AI callers to `@v5`.** `v4` stays frozen at `v4.21.0`
+  (see `CONTRIBUTING.md`); `v5.0.0` and `v5` were cut by `release.yml` on
+  2026-12-05. Each repo's `dev-agent.yml`, `qa-agent.yml` and
+  `shared-claude-code-review.yml` callers move to `@v5` in the same PR that
+  moves its other callers to engineering-standards. Done on `dev` in every
+  repo but terracore-back, mikairo-back, mikairo-front and mikairo-docs
+  (mikairo-page's PR is open); engineering-standards' `ROADMAP.md` lists
+  what each one waits for.
+- **Drop the old docs sync files from `stg` and `main` of the `*-docs`
+  repos.** `docs-sync.yml` runs from luminaw-os-back since 2026-12-05 (first
+  run: luminaw-os-back#67). `docs-daily-sync.yml` and `docs-sync.config.yml`
+  are gone from `dev` everywhere but still on `stg` and `main` of okroot-docs
+  and terracore-docs; they leave with the normal promotions. okroot-docs'
+  daily `dev -> stg` promotion failed on 2026-12-03 and 2026-12-04 because
+  the job never started (account billing, before the repo went public);
+  check the next run.
