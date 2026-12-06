@@ -399,6 +399,7 @@ jobs:
           } >> "$GITHUB_OUTPUT"
 
       - name: Run Claude Code
+        id: claude
         if: steps.mode.outputs.mode != 'skip'
         uses: anthropics/claude-code-action@v1
         with:
@@ -458,6 +459,28 @@ jobs:
           [ -n "$number" ] || { echo "Sin PR abierto para $branch."; exit 0; }
           echo "branch=$branch" >> "$GITHUB_OUTPUT"
           echo "number=$number" >> "$GITHUB_OUTPUT"
+
+      # An implement run that ends without a PR did no visible work: say why on the issue and fail the job.
+      - name: Report a missing PR
+        if: steps.mode.outputs.mode == 'implement' && steps.pr.outputs.number == ''
+        env:
+          GH_TOKEN: ${{ github.token }}
+          ISSUE: ${{ steps.mode.outputs.number }}
+          EXECUTION: ${{ steps.claude.outputs.execution_file }}
+          RUN_URL: ${{ github.server_url }}/${{ github.repository }}/actions/runs/${{ github.run_id }}
+        run: |
+          set -euo pipefail
+          denied="(no execution log)"
+          if [ -s "$EXECUTION" ]; then
+            denied=$(jq -r '[.[] | select(.type == "result") | .permission_denials[]?
+              | "- `\(.tool_name)`: `\(.tool_input.command // .tool_input.file_path // (.tool_input | tostring) | .[0:200])`"]
+              | unique | if length == 0 then "(none)" else join("\n") end' "$EXECUTION")
+          fi
+          body=$(printf 'The dev agent finished without opening a pull request ([run](%s)).\n\nCommands it was not allowed to run:\n%s\n\nAllow what the task needs in the caller (`verify_commands` or `extra_allowed_tools`), or narrow the task, then remove and add the label again.' "$RUN_URL" "$denied")
+          gh issue comment "$ISSUE" --body "$body"
+          echo "::error::The dev agent opened no pull request for #$ISSUE."
+          printf '%s\n' "$denied"
+          exit 1
 
       - name: Commit checkpoint
         if: steps.pr.outputs.number != ''

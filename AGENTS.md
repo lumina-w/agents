@@ -101,7 +101,7 @@ Trigger rules (checked in the first step, before anything is checked out):
 | 4 | Context | The agent reads `CLAUDE.md`, `AGENTS.md`, the `context_files`, the skills in `.claude/skills/` and, read-only, the project docs repo (`<project>-docs`) |
 | 5 | Commands | It can only run the repo's done-criteria commands (`verify_commands`) plus a few extras (`extra_allowed_tools`). The narrowest first; the full list once before every push |
 | 6 | Guardrails | Denies merge, force push, pushes to `dev`/`stg`/`main`, `reset --hard` and reading `.env` files |
-| 7 | Feedback | The agent can read the PR's checks and failed logs; when CI fails after the run, fix mode picks it up |
+| 7 | Feedback | The agent can read the PR's checks and failed logs; when CI fails after the run, fix mode picks it up. An implement run that opens no PR comments on the issue with the commands it was denied and fails the job |
 | 8 | Checkpoint | The agent writes the full checkpoint to a temp file and the workflow commits it to the PR branch as `.claude/CHECKPOINT.md` |
 | 9 | PR text and ready | Replaces em dashes in the PR title and body with ", ", then marks the draft PR ready |
 
