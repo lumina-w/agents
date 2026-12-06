@@ -143,7 +143,9 @@ guardrails, checkpoint, labels) is in [`AGENTS.md`](AGENTS.md).
 Events sent by a bot are ignored to avoid loops, except bots listed in the
 org variable `AGENT_TRUSTED_BOTS` (comma separated logins, for example the
 Lumina OS GitHub App `<app-slug>[bot]`), which dispatches issues and `@claude`
-comments from the virtual office. `qa-agent.yml` follows the same rule.
+comments from the virtual office. The same list is passed to
+`claude-code-action` as `allowed_bots`, which otherwise refuses any run a bot
+started. `qa-agent.yml` follows the same rule.
 
 The agent works from a labeled issue to a PR against `dev`, and stops there.
 The rest of the flow belongs to the repo's workflows:
