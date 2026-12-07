@@ -185,7 +185,7 @@ jobs:
 
       - name: Set up pnpm
         if: steps.guard.outputs.run == 'true' && inputs.toolchain == 'pnpm'
-        uses: pnpm/action-setup@v6.1.0
+        uses: pnpm/action-setup@v6.1.1
 
       - name: Set up Node.js
         if: steps.guard.outputs.run == 'true' && (inputs.toolchain == 'npm' || inputs.toolchain == 'pnpm')
