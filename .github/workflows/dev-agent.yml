@@ -444,9 +444,12 @@ jobs:
             8. Never use em dashes or emojis in commits, PR titles or bodies.
 
       # 8. Checkpoint and PR text, outside Claude
+      # always(): a run that ends red (for example over max_turns after it already
+      # opened the draft PR) must still resolve the PR, so Mark ready runs and the
+      # draft does not stay out of auto-merge forever.
       - name: Resolve PR
         id: pr
-        if: steps.mode.outputs.mode != 'skip'
+        if: always() && steps.mode.outputs.mode != 'skip'
         env:
           GH_TOKEN: ${{ github.token }}
           HEAD_REF: ${{ steps.mode.outputs.head_ref }}
@@ -462,7 +465,7 @@ jobs:
 
       # An implement run that ends without a PR did no visible work: say why on the issue and fail the job.
       - name: Report a missing PR
-        if: steps.mode.outputs.mode == 'implement' && steps.pr.outputs.number == ''
+        if: always() && steps.mode.outputs.mode == 'implement' && steps.pr.outputs.number == ''
         env:
           GH_TOKEN: ${{ github.token }}
           ISSUE: ${{ steps.mode.outputs.number }}
@@ -483,7 +486,7 @@ jobs:
           exit 1
 
       - name: Commit checkpoint
-        if: steps.pr.outputs.number != ''
+        if: always() && steps.pr.outputs.number != ''
         env:
           TOKEN: ${{ secrets.PROMOTE_TOKEN }}
           BRANCH: ${{ steps.pr.outputs.branch }}
@@ -512,7 +515,7 @@ jobs:
             push --quiet origin "HEAD:refs/heads/$BRANCH"
 
       - name: Strip em dashes from the PR
-        if: steps.pr.outputs.number != ''
+        if: always() && steps.pr.outputs.number != ''
         env:
           GH_TOKEN: ${{ github.token }}
           PR: ${{ steps.pr.outputs.number }}
