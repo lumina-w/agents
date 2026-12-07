@@ -1,5 +1,21 @@
 # Changelog
 
+## 5.0.5 (2026-12-07)
+
+### Fixed
+
+- fix(ci): mark agent PRs ready after a run that ends red (#137)
+
+### Other
+
+- chore(config): complete the engineering-standards v1.12.0 baseline (#138)
+- ci(ci): use engineering-standards v1.12.0 (#136)
+- ci(ci): use engineering-standards v1.11.3 (#135)
+- ci(ci): use engineering-standards v1.11.2 (#134)
+- docs(docs): adopt the engineering-standards documentation standard (#133)
+- ci(ci): use engineering-standards v1.11.1 (#131)
+- chore(release): v5.0.4 (#129)
+
 ## 5.0.4 (2026-12-07)
 
 ### Fixed
