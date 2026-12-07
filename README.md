@@ -1,4 +1,6 @@
-# agents
+# Lúmina W Agents
+
+Lúmina W Agents: reusable GitHub workflows for the Claude dev, QA, code review and docs sync agents.
 
 Central repo of the AI agent workflows of the `lumina-w` organization: the
 Claude dev agent, the Claude QA agent, the Claude code review and the daily
@@ -12,14 +14,39 @@ engineering-standards workflows (see [Versioning](#versioning)).
   is `v5.0.0`). `v4` is frozen at `v4.21.0`; see [Versioning](#versioning).
 - **Docs in this repo:**
   - `README.md` (this file): what each workflow does, who uses it, how to call it.
-  - [`AGENTS.md`](AGENTS.md): the dev agent in detail (modes, layers, guardrails, checkpoint).
+  - [`AGENTS.md`](AGENTS.md): the dev agent in detail (modes, layers, guardrails, checkpoint), and the commands.
+  - [`CLAUDE.md`](CLAUDE.md): what Claude Code must not miss here.
   - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to change a workflow, test it and release it.
+  - [`SECURITY.md`](SECURITY.md): how to report a vulnerability.
   - [`ROADMAP.md`](ROADMAP.md): pending work.
 
 What does not live here: the git conventions (commit format, scopes,
 `dev -> stg -> main` rules) and the shared CI/CD and flow workflows belong to
 [`lumina-w/engineering-standards`](https://github.com/lumina-w/engineering-standards), and
 the personal Claude Code configuration belongs to `wavival-coding-config`.
+
+## Contents
+
+<!-- toc -->
+- [Catalog](#catalog)
+- [Moved to engineering-standards](#moved-to-engineering-standards)
+- [Who calls what](#who-calls-what)
+- [Calling a workflow](#calling-a-workflow)
+  - [Runner selection (`runner-label`)](#runner-selection-runner-label)
+  - [Secrets by workflow](#secrets-by-workflow)
+- [Dev agent (`dev-agent.yml`)](#dev-agent-dev-agentyml)
+  - [Minimal caller (`.github/workflows/claude.yml`)](#minimal-caller-githubworkflowsclaudeyml)
+  - [Inputs](#inputs)
+  - [Callers today](#callers-today)
+  - [Trying it](#trying-it)
+- [Other workflows](#other-workflows)
+  - [`docs-sync.yml`](#docs-syncyml)
+  - [`shared-claude-code-review.yml`](#shared-claude-code-reviewyml)
+- [Versioning](#versioning)
+- [Contributing](#contributing)
+- [Security](#security)
+- [License](#license)
+<!-- tocstop -->
 
 ## Catalog
 
@@ -374,3 +401,15 @@ older majors `v2` and `v3` still exist; no caller in the organization uses
 them.
 
 The full procedure is in [`CONTRIBUTING.md`](CONTRIBUTING.md).
+
+## Contributing
+
+See [`CONTRIBUTING.md`](/CONTRIBUTING.md).
+
+## Security
+
+Report vulnerabilities privately, as [`SECURITY.md`](/SECURITY.md) says.
+
+## License
+
+MIT, see [`LICENSE`](/LICENSE).

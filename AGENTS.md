@@ -10,6 +10,26 @@ Two things live in this file:
 `README.md` has the catalog of every workflow, who calls it and how.
 `CONTRIBUTING.md` has the change, test and release procedure.
 
+## Contents
+
+<!-- toc -->
+- [Working on this repo](#working-on-this-repo)
+- [Commands](#commands)
+- [The dev agent](#the-dev-agent)
+  - [What it does and what it does not](#what-it-does-and-what-it-does-not)
+  - [Triggers and modes](#triggers-and-modes)
+  - [The nine layers](#the-nine-layers)
+  - [Tools it may use](#tools-it-may-use)
+  - [Context and the project docs repo](#context-and-the-project-docs-repo)
+  - [What the prompt asks for](#what-the-prompt-asks-for)
+  - [Checkpoint](#checkpoint)
+  - [Draft, ready and auto-merge](#draft-ready-and-auto-merge)
+  - [Labels](#labels)
+  - [Job permissions and secrets](#job-permissions-and-secrets)
+  - [Runner](#runner)
+  - [Where to look when it did not run](#where-to-look-when-it-did-not-run)
+<!-- tocstop -->
+
 ## Working on this repo
 
 - Before any change, read `.agents/agent-standard.md` and follow it. It is the
@@ -29,8 +49,9 @@ Two things live in this file:
   engineering-standards.
 - Branch from `main`, one PR per task, never push to `main` and never create
   or move a tag by hand: the PR title decides the release.
-- Commits and PR titles: `<type>(<scope>): <description>`, scope mandatory,
-  72 characters max. Workflow changes use `ci`, docs use `docs`.
+- Branch names, commits and PR titles follow
+  [`CONTRIBUTING.md`, Branches and commits](/CONTRIBUTING.md#branches-and-commits).
+  Workflow changes use the `ci` scope, docs use `docs`.
 - Everything new is in English: comments, step names, docs, commits, PRs. The
   dev agent and docs-sync still print some runtime messages in Spanish; do not
   add new ones.
@@ -42,6 +63,23 @@ Two things live in this file:
   workflows do.
 - A change to inputs, secrets, triggers or behavior updates `README.md` (and
   this file, for the dev agent) in the same PR.
+
+## Commands
+
+The repo has no build, install or test suite: its CI is CodeQL only, and a
+reusable workflow only runs from a caller (see
+[`CONTRIBUTING.md`](/CONTRIBUTING.md#testing-a-change-before-release)).
+
+| Task | Command |
+|---|---|
+| Lint a workflow (expressions and shell too) | `actionlint .github/workflows/<file>.yml` |
+| Parse a workflow when `actionlint` is missing | `python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' <file>` |
+| Whitespace errors in the diff | `git diff --check` |
+| Regenerate tables of contents | `python3 <engineering-standards>/scripts/docs_toc.py --fix` |
+| Check the docs | `python3 <engineering-standards>/scripts/docs_check.py --enforce` |
+
+`<engineering-standards>` is a checkout of `lumina-w/engineering-standards`
+at the tag this repo's workflows pin.
 
 ## The dev agent
 

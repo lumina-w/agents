@@ -13,9 +13,98 @@ The shared CI/CD and flow workflows (`shared-*.yml` except
 `lumina-w/engineering-standards` on 2026-12-05; change them there. `v4` is
 frozen at `v4.21.0` until their callers migrate (see "Releasing").
 
+## Contents
+
+<!-- toc -->
+- [Branches and commits](#branches-and-commits)
+  - [Branch names](#branch-names)
+  - [Commit messages](#commit-messages)
+- [Workflow](#workflow)
+- [Testing a change before release](#testing-a-change-before-release)
+- [Releasing](#releasing)
+- [Secrets](#secrets)
+- [Who reads this repo](#who-reads-this-repo)
+<!-- tocstop -->
+
+## Branches and commits
+
+The values below come from `rules/flow.json` (`branch_naming`) and
+`rules/commit-format.env` in `lumina-w/engineering-standards`, which the hooks
+and CI enforce. A test there keeps this table identical to them.
+
+### Branch names
+
+Format: `<type>/<short-kebab-case-description>`, or
+`<type>/<TICKET-123>-<description>` with a ticket.
+
+| Type | Use it for |
+|---|---|
+| `feature` | A new capability (`feat` is accepted too) |
+| `fix` | A bug fix |
+| `chore` | Maintenance with no behaviour change |
+| `refactor` | Restructuring code without changing behaviour |
+| `docs` | Documentation only |
+| `test` | Tests only |
+| `security` | A security fix or hardening |
+
+- One task, one branch, one pull request.
+- Never a `claude/` prefix or any tool's auto-generated name.
+- Exempt: `renovate/*` and `dependabot/*`, opened by bots.
+
+### Commit messages
+
+Format: `<type>(<scope>): <imperative description>`
+
+| Rule | Value |
+|---|---|
+| Scope | Mandatory, from the list below |
+| Header length | 72 characters at most (a trailing ` (#<number>)` does not count) |
+| Description | Imperative, lowercase after `: `, no trailing period, no em dash |
+| Body | Optional: why the change exists, not what the diff does |
+| Breaking change | `!` after the scope and a `BREAKING CHANGE:` footer |
+
+| Type | Use it for |
+|---|---|
+| `feat` | A new feature |
+| `fix` | A bug fix |
+| `docs` | Documentation only |
+| `style` | Formatting with no logic change |
+| `refactor` | Code change that neither fixes nor adds |
+| `perf` | A performance improvement |
+| `test` | Adding or fixing tests |
+| `build` | Build system, packaging or dependency tooling |
+| `ci` | CI configuration and workflows |
+| `chore` | Maintenance that fits no other type |
+| `revert` | Reverting an earlier commit |
+
+| Scope | Area |
+|---|---|
+| `api` | API endpoints and contracts |
+| `ui` | User interface |
+| `db` | Database, models and migrations |
+| `auth` | Authentication and authorization |
+| `ci` | CI pipelines |
+| `deploy` | Deployment and infrastructure |
+| `docs` | Documentation |
+| `config` | Configuration and rules |
+| `tests` | Test suites and fixtures |
+| `security` | Security controls |
+| `deps` | Dependencies |
+| `core` | Core domain logic |
+| `seo` | Search engine optimization |
+| `a11y` | Accessibility |
+| `billing` | Billing and payments |
+| `release` | Versions and releases |
+
+Examples: `feat(auth): add password reset endpoint`,
+`fix(ui): keep the toast above open dialogs`.
+
+The pull request title uses the same format; it becomes the merge commit's
+message.
+
 ## Workflow
 
-1. Branch from `main`: `<type>/<short-kebab-case-description>`.
+1. Branch from `main`, named as in [Branch names](#branch-names).
 2. Make the change. Keep the conventions of the existing workflows:
    - `on: workflow_call` only; triggers belong to the callers (the repo's
      own `automerge.yml` and `release.yml` are the exception).
@@ -42,9 +131,8 @@ frozen at `v4.21.0` until their callers migrate (see "Releasing").
 CI here is CodeQL only, and a reusable workflow only runs when a caller
 calls it. Before the PR merges (the merge releases it):
 
-1. Lint the YAML: `actionlint .github/workflows/<file>.yml` if available
-   (it also checks expressions and shell), otherwise at least parse it
-   (`python3 -c 'import sys, yaml; yaml.safe_load(open(sys.argv[1]))' <file>`).
+1. Lint the YAML with the commands in
+   [`AGENTS.md`, Commands](/AGENTS.md#commands).
 2. Run it from a real caller without touching the major tag: on a throwaway branch of
    a consumer repo, point the caller at the branch or commit of this PR
    (`uses: lumina-w/agents/.github/workflows/<file>.yml@<branch-or-sha>`),
