@@ -32,6 +32,12 @@ permissions: {}
 jobs:
   review:
     name: Claude Code Review
+    # Dependency updates and the engineering-standards upgrades are generated,
+    # not written: their PRs skip the review, and a skipped job satisfies a
+    # required check. Agent PRs are still reviewed.
+    if: >-
+      !contains(fromJSON('["renovate[bot]", "dependabot[bot]", "lumina-w-release[bot]"]'),
+      github.event.pull_request.user.login)
     runs-on: ${{ startsWith(inputs.runner-label, '[') && fromJSON(inputs.runner-label) || inputs.runner-label || 'ubuntu-latest' }}
     timeout-minutes: ${{ inputs.timeout-minutes }}
     concurrency:
@@ -50,9 +56,9 @@ jobs:
       - uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
-          # PRs opened by the organization's own agents app are reviewed too;
-          # any other bot is still refused.
-          allowed_bots: luminaw-agents
+          # PRs opened by the organization's agents (the luminaw-agents App and
+          # the Claude GitHub App) are reviewed too; any other bot is refused.
+          allowed_bots: luminaw-agents,claude
           plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
           plugins: "code-review@claude-code-plugins"
           prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"

@@ -28,7 +28,7 @@ the personal Claude Code configuration belongs to `wavival-coding-config`.
 | `dev-agent.yml` | Claude dev agent: implements labeled issues, iterates on `@claude` comments, fixes its own PRs when CI fails. Opens PRs against `dev`, never merges. | In use by the 8 product repos, Lumina OS and Mikairo |
 | `qa-agent.yml` | Claude QA agent: validates a change already merged into `dev` when an issue gets `testing-qa-ready`; closes it as completed when it passes, files a `bug` + `dev-ft-ready` issue for the dev agent when it fails. Never writes code. | Rolling out: luminaw-os-back, luminaw-os-front, mikairo-back, mikairo-front, mikairo-page |
 | `docs-sync.yml` | Daily sync of a project's internal docs folder from the `dev` branch of its source repos. | In use by luminaw-os-back (see [Who calls what](#who-calls-what)) |
-| `shared-claude-code-review.yml` | Claude code review with inline comments on the PR. | In use by 7 repos |
+| `shared-claude-code-review.yml` | Claude code review with inline comments on the PR. Skips PRs from Renovate, Dependabot and `lumina-w-release`; reviews agent PRs. | In use by 7 repos |
 
 ## Moved to engineering-standards
 
