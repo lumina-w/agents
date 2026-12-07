@@ -12,6 +12,11 @@ Two things live in this file:
 
 ## Working on this repo
 
+- Before any change, read `.agents/agent-standard.md` and follow it. It is the
+  Lúmina W agent standard, a byte-for-byte copy of `docs/agent-standard.md` in
+  `lumina-w/engineering-standards`. Never edit the copy here; change the
+  canonical file and recopy it. This file adds only what is specific to this
+  repository and wins over the standard where they overlap.
 - Every reusable workflow here is an AI agent workflow (`on: workflow_call`
   only) that production repos call through the major tag. Every merge into
   `main` releases automatically and can move that tag (`release.yml`), so a
