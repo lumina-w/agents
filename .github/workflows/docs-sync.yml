@@ -98,7 +98,7 @@ jobs:
           dir=$(jq -r '.docs.dir // "."' "$c" | sed -E 's#/+$##; s#^\./##')
           [ -n "$dir" ] || dir=.
           case "$dir" in
-            /*|..|../*|*/../*|*/..) echo "::error::docs.dir must be a relative path inside the repo: $dir"; exit 1 ;;
+            /*|..|../*|*/../*|*/..) echo "::error::docs.dir must be a relative path inside the repo: $dir"; exit 1 ;; # allow-parent-path: rejects a docs.dir that climbs out of the repo
           esac
           if [ "$dir" = "." ]; then prefix=""; else prefix="$dir/"; fi
           {
