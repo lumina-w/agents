@@ -57,8 +57,10 @@ jobs:
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # PRs opened by the organization's agents (the luminaw-agents App and
-          # the Claude GitHub App) are reviewed too; any other bot is refused.
-          allowed_bots: luminaw-agents,claude
+          # the Claude GitHub App) are reviewed too, and so is a push by the
+          # lumina-w-automerge App, which updates PR branches with their base
+          # ("Update branch"). Any other bot is refused.
+          allowed_bots: luminaw-agents,claude,lumina-w-automerge
           plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
           plugins: "code-review@claude-code-plugins"
           prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
