@@ -1,5 +1,18 @@
 # Changelog
 
+## 5.0.6 (2026-12-08)
+
+### Fixed
+
+- fix(ci): add the commitlint config the standards checks need (#153)
+
+### Other
+
+- ci(ci): use engineering-standards v1.14.0 (#142)
+- refactor(core): adopt the path standard (#141)
+- ci(ci): use engineering-standards v1.13.0 (#140)
+- chore(release): v5.0.5 (#139)
+
 ## 5.0.5 (2026-12-07)
 
 ### Fixed
