@@ -14,7 +14,7 @@ jobs:
     permissions:
       contents: write
       pull-requests: read
-    uses: lumina-w/engineering-standards/.github/workflows/shared-release-main-only.yml@v1.15.6 # engineering-standards main after #52
+    uses: lumina-w/engineering-standards/.github/workflows/shared-release-main-only.yml@v1.15.7 # engineering-standards main after #52
     with:
       move-major-tag: true
     secrets:
