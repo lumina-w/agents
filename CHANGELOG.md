@@ -1,5 +1,11 @@
 # Changelog
 
+## 5.0.7 (2026-12-08)
+
+### Fixed
+
+- fix(ci): let the claude review run after an automerge branch update (#152)
+
 ## 5.0.5 (2026-12-07)
 
 ### Fixed
