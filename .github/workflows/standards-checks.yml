@@ -30,6 +30,9 @@ jobs:
       contents: read
     with:
       runner-label: ubuntu-latest
+      dev-standards-ref: v0.31.0
+    secrets:
+      STANDARDS_READ_APP_PRIVATE_KEY: ${{ secrets.STANDARDS_READ_APP_PRIVATE_KEY }}
 
   commitlint:
     uses: lumina-w/engineering-standards/.github/workflows/shared-commitlint.yml@v1.15.6
@@ -37,3 +40,6 @@ jobs:
       contents: read
     with:
       runner-label: ubuntu-latest
+      dev-standards-ref: v0.31.0
+    secrets:
+      STANDARDS_READ_APP_PRIVATE_KEY: ${{ secrets.STANDARDS_READ_APP_PRIVATE_KEY }}
