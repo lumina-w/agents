@@ -239,6 +239,7 @@ The caller job must grant `contents: write`, `pull-requests: write`,
 | Secret | Required | Use |
 |---|---|---|
 | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
+| `AGENTS_APP_PRIVATE_KEY` | yes | With the org variable `AGENTS_APP_CLIENT_ID`, mints the `luminaw-agents` App token (Contents, Pull requests, Issues and Workflows write) the agent checks out, pushes and opens its PR with |
 | `DOCS_SOURCES_READ_TOKEN` | no | Clones `<project>-docs` as read-only context |
 | `PROMOTE_TOKEN` | no, but needed for the full flow | Commits the checkpoint and marks the PR ready, so checks and auto-merge run |
 | `NPM_PACKAGES_TOKEN` | no | Authenticates `install_command` against GitHub Packages (`@lumina-w`) and cleans `~/.npmrc` before the agent starts |
