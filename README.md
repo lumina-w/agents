@@ -145,6 +145,7 @@ standard is `docs/runner-standard.md` in engineering-standards.
 | Workflow | Secret | Required | Use |
 |---|---|---|---|
 | `dev-agent.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
+| | `AGENTS_APP_PRIVATE_KEY` | yes | With the org variable `AGENTS_APP_CLIENT_ID`, the `luminaw-agents` App token the agent checks out, pushes and opens its PR with (it needs Workflows write, so it can change `.github/workflows/`) |
 | | `DOCS_SOURCES_READ_TOKEN` | no | Read-only org token to clone `<project>-docs` as context |
 | | `PROMOTE_TOKEN` | no | Commits the checkpoint and marks the PR ready so PR workflows run again |
 | `qa-agent.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
@@ -155,8 +156,8 @@ standard is `docs/runner-standard.md` in engineering-standards.
 | | `PROMOTE_TOKEN` | no, needed in practice | Pushes the sync branch and opens its PR so the base branch's required checks run; without it the PR uses the workflow token and its checks never start |
 | `shared-claude-code-review.yml` | `CLAUDE_CODE_OAUTH_TOKEN` | yes | Claude authentication |
 
-`CLAUDE_CODE_OAUTH_TOKEN`, `DOCS_SOURCES_READ_TOKEN` and `PROMOTE_TOKEN` are
-organization secrets. `DOCS_SOURCES_READ_TOKEN` is a fine-grained PAT with
+`CLAUDE_CODE_OAUTH_TOKEN`, `AGENTS_APP_PRIVATE_KEY`, `DOCS_SOURCES_READ_TOKEN` and
+`PROMOTE_TOKEN` are organization secrets. `DOCS_SOURCES_READ_TOKEN` is a fine-grained PAT with
 Contents read-only on the code repos, `agents` and the `*-docs` repos.
 
 <!-- dev-agent:start -->
