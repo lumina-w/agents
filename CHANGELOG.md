@@ -1,5 +1,21 @@
 # Changelog
 
+## 6.0.0 (2026-12-09)
+
+### Breaking
+
+- fix(ci)!: push dev agent changes as the luminaw-agents app (#167)
+
+### Other
+
+- ci(ci): use engineering-standards v1.15.8 (#159)
+- docs(docs): move the roadmap to docs/roadmap.md (#158)
+- ci(ci): use engineering-standards v1.15.7 (#156)
+- chore(deps): update dependency lumina-w/engineering-standards to v1.15.7 (#157)
+- ci(ci): use engineering-standards v1.15.6 (#151)
+- chore(deps): update dependency lumina-w/engineering-standards to v1.15.6 (#143)
+- chore(release): v5.0.7 (#155)
+
 ## 5.0.7 (2026-12-08)
 
 ### Fixed
