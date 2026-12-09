@@ -18,7 +18,7 @@ engineering-standards workflows (see [Versioning](#versioning)).
   - [`CLAUDE.md`](CLAUDE.md): what Claude Code must not miss here.
   - [`CONTRIBUTING.md`](CONTRIBUTING.md): how to change a workflow, test it and release it.
   - [`SECURITY.md`](SECURITY.md): how to report a vulnerability.
-  - [`ROADMAP.md`](ROADMAP.md): pending work.
+  - [`docs/roadmap.md`](docs/roadmap.md): pending work.
 
 What does not live here: the git conventions (commit format, scopes,
 `dev -> stg -> main` rules) and the shared CI/CD and flow workflows belong to
@@ -64,14 +64,12 @@ On 2026-12-05 every workflow that is not an AI agent moved to
 `automerge-dev.yml`, `delete-merged-branches.yml`, `repo-sync.yml` (with
 `.github/repo-sync.config.yml`), every `shared-*.yml` except
 `shared-claude-code-review.yml`, and the `start-postgres` action. Their
-reference is `docs/shared-workflows.md` there, and the caller migration plan
-is its `ROADMAP.md`.
+reference is `docs/shared-workflows.md` there.
 
 The files are gone from `main` here. Migrated callers point to
 `lumina-w/engineering-standards/...@vX.Y.Z`; the repos that still call
 `lumina-w/agents/.github/workflows/<file>@v4` (resolved to `v4.21.0`, the
-last release that contains them) are listed in engineering-standards'
-`ROADMAP.md`. That is why `v4` must not move past `v4.21.0` until no caller
+last release that contains them) keep working from that tag. That is why `v4` must not move past `v4.21.0` until no caller
 in the organization references a moved file.
 
 ## Who calls what
