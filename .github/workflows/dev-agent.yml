@@ -29,6 +29,9 @@
 #
 # Secrets (org level, `secrets: inherit`):
 #   CLAUDE_CODE_OAUTH_TOKEN   required
+#   AGENTS_APP_PRIVATE_KEY    required, with the org variable AGENTS_APP_CLIENT_ID: the agent
+#                             checks out, pushes and opens its PR as the luminaw-agents App.
+#                             The Claude App token cannot push changes under .github/workflows/.
 #   DOCS_SOURCES_READ_TOKEN   optional, read-only token of the org (also used by docs-sync);
 #                             must include lumina-w/<project>-docs
 #   PROMOTE_TOKEN             optional, pushes the checkpoint commit and marks the PR ready so the
@@ -135,6 +138,8 @@ on:
     secrets:
       CLAUDE_CODE_OAUTH_TOKEN:
         required: true
+      AGENTS_APP_PRIVATE_KEY:
+        required: true
       DOCS_SOURCES_READ_TOKEN:
         required: false
       PROMOTE_TOKEN:
@@ -224,12 +229,36 @@ jobs:
           out mode "$mode"; out number "$number"; out size "$size"
           echo "Modo $mode sobre #$number ($size)"
 
+      - name: Check the agents app credentials
+        if: steps.mode.outputs.mode != 'skip'
+        env:
+          CLIENT_ID: ${{ vars.AGENTS_APP_CLIENT_ID }}
+          PRIVATE_KEY: ${{ secrets.AGENTS_APP_PRIVATE_KEY }}
+        run: |
+          [ -n "$CLIENT_ID" ] || { echo "::error::Missing the AGENTS_APP_CLIENT_ID variable (luminaw-agents App)."; exit 1; }
+          [ -n "$PRIVATE_KEY" ] || { echo "::error::Missing the AGENTS_APP_PRIVATE_KEY secret (luminaw-agents App)."; exit 1; }
+
+      # The agent pushes as luminaw-agents: the Claude App and the workflow token
+      # cannot create or update files under .github/workflows/.
+      - name: Get an agents app token
+        id: app-token
+        if: steps.mode.outputs.mode != 'skip'
+        uses: actions/create-github-app-token@f418cff399f7aef4c2f0ad47e25ca7a6abbdd6fc # v3.4.0
+        with:
+          client-id: ${{ vars.AGENTS_APP_CLIENT_ID }}
+          private-key: ${{ secrets.AGENTS_APP_PRIVATE_KEY }}
+          permission-contents: write
+          permission-pull-requests: write
+          permission-issues: write
+          permission-workflows: write
+
       - name: Checkout repository
         if: steps.mode.outputs.mode != 'skip'
         uses: actions/checkout@v7
         with:
           fetch-depth: 0
           ref: ${{ steps.mode.outputs.head_ref }}
+          token: ${{ steps.app-token.outputs.token }}
 
       # 2. Toolchain
       - name: Set up Python
@@ -404,6 +433,7 @@ jobs:
         uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
+          github_token: ${{ steps.app-token.outputs.token }}
           # The action refuses bot-initiated runs on its own; the trigger guard already let only these through.
           allowed_bots: ${{ vars.AGENT_TRUSTED_BOTS }}
           claude_args: |
