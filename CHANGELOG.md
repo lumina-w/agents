@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.1.0 (2026-12-11)
+
+### Added
+
+- feat(ci): read product docs from a folder of the same repo (#171)
+
+### Other
+
+- chore(release): v6.0.0 (#168)
+
 ## 6.0.0 (2026-12-09)
 
 ### Breaking
