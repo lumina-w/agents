@@ -175,6 +175,9 @@ Always denied: `git push --force`, `-f`, `--force-with-lease`, any push to
   `lumina-w/<docs_repo>` into the runner's temp directory, outside the
   workspace, removes its `.git` and makes it read-only, so it can never be
   committed. Without the token the agent runs without product context.
+- In a product monorepo the docs live in the same repo: `docs_path: docs`
+  points the prompt at that folder and nothing is cloned. Setting both
+  `docs_repo` and `docs_path` fails the run.
 - The repo's files win over any general habit: stack, versions, conventions,
   branch flow, commit and PR format, and done criteria come from them.
 
