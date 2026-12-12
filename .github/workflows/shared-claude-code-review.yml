@@ -61,6 +61,12 @@ jobs:
           # lumina-w-automerge App, which updates PR branches with their base
           # ("Update branch"). Any other bot is refused.
           allowed_bots: luminaw-agents,claude,lumina-w-automerge
+          # The action cannot confirm a GitHub App's write access, so for a PR
+          # an allowed bot opened it denied the commands the review plugin
+          # runs and the review aborted before its first API call. A branch of
+          # this same repository can only be pushed by someone with write
+          # access; only fork PRs stay restricted.
+          restrict_untrusted_prs: ${{ github.event.pull_request.head.repo.full_name != github.repository }}
           plugin_marketplaces: "https://github.com/anthropics/claude-code.git"
           plugins: "code-review@claude-code-plugins"
           prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
