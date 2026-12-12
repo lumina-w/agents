@@ -356,7 +356,9 @@ requires branches to be up to date and a second PR would wait for the first.
 
 Origin: `claude-code-review.yml` (okroot-*, blog-w, luminaw-page). Runs the
 `code-review` plugin, which posts inline comments on the PR. A newer push to
-the same ref cancels the review in progress.
+the same ref cancels the review in progress. PRs opened by the allowed
+agent Apps get the full review when their branch is in the same repository;
+a fork PR keeps the action's restriction on commands that run code.
 
 - Caller trigger: `pull_request: types: [opened, synchronize, ready_for_review, reopened]`
 - Permissions: `contents: read`, `pull-requests: read`, `issues: read`, `id-token: write`
