@@ -1,5 +1,15 @@
 # Changelog
 
+## 6.1.2 (2026-12-13)
+
+### Fixed
+
+- fix(ci): show why a claude review failed before starting (#178)
+
+### Other
+
+- chore(release): v6.1.1 (#176)
+
 ## 6.1.1 (2026-12-12)
 
 ### Fixed
