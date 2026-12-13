@@ -53,7 +53,8 @@ jobs:
         with:
           fetch-depth: 1
 
-      - uses: anthropics/claude-code-action@v1
+      - id: review
+        uses: anthropics/claude-code-action@v1
         with:
           claude_code_oauth_token: ${{ secrets.CLAUDE_CODE_OAUTH_TOKEN }}
           # PRs opened by the organization's agents (the luminaw-agents App and
@@ -72,3 +73,18 @@ jobs:
           prompt: "/code-review:code-review --comment ${{ github.repository }}/pull/${{ github.event.pull_request.number }}"
           claude_args: >-
             ${{ inputs.model && format('--model {0} ', inputs.model) || '' }}--allowedTools "mcp__github_inline_comment__create_inline_comment"
+
+      # The action hides its output, so a review that fails before its first
+      # turn (an expired or exhausted token, a bad model name) shows no cause.
+      # Only then, when no turn ran and nothing was spent, print the result
+      # text: it is the error, never review content.
+      - name: Explain a review that failed before starting
+        if: failure() && steps.review.outputs.execution_file != ''
+        env:
+          EXECUTION_FILE: ${{ steps.review.outputs.execution_file }}
+        run: |
+          jq -r '
+            [.[] | select(.type == "result")] | last
+            | select(.is_error and (.num_turns // 0) <= 1 and (.total_cost_usd // 0) == 0)
+            | "::error title=Claude review did not start::" + ((.result // "no result text") | tostring | .[0:300])
+          ' "$EXECUTION_FILE" || true
